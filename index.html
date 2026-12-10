@@ -139,7 +139,7 @@ button { font-family: inherit; border: none; background: none; cursor: pointer; 
 }
 .ptable { border-collapse: separate; border-spacing: 0; min-width: 100%; white-space: nowrap; }
 .ptable th, .ptable td { padding: 5px 12px; font-size: calc(13.5px * var(--fs)); text-align: center; }  /* 行间距 -30%：纵向内边距 11px→5px */
-.ptable tbody td { height: calc(31px * var(--fs)); }  /* 统一行高：主页 / 产品管理页 / 添加页 的列表行距完全一致 */
+.ptable tbody td { height: auto; min-height: calc(31px * var(--fs)); }  /* 短名称保持原行高；长名称换行后行高跟着长 */
 .ptable thead th {
   position: sticky; top: 0; z-index: 5; color: #fff; font-weight: 600; font-size: calc(13.5px * var(--fs));
   background: var(--thead-grad);
@@ -156,10 +156,10 @@ thead th.col-name { background: var(--thead-grad); }
 td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
 .ptable tbody tr:nth-child(even) td.cell-name { background: var(--row-alt); }
 .ptable tbody tr:nth-child(odd) td.cell-name { background: #fff; }
-/* 窄屏最多两行，超出省略，避免长名称把行高撑成三四行 */
+/* 名称始终完整显示。窄屏在列宽内换行，不截成两行。 */
 .name-link { color: var(--blue); font-size: calc(13.5px * var(--fs)); line-height: 1.25; word-break: break-all; width: calc(165px * var(--fs));
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-  white-space: normal; overflow: hidden; text-decoration: none; }  /* 列表产品名去掉下划线（详情页主名称 #dName 不受影响） */
+  display: inline-block; vertical-align: top;
+  white-space: normal; overflow: visible; text-decoration: none; }  /* 列表产品名去掉下划线（详情页主名称 #dName 不受影响） */
 /* 名称框：让 R1-R5 风险角标紧贴产品名称右上角 */
 .name-wrap { position: relative; display: inline-block; vertical-align: top; max-width: 100%; }
 /* 收藏标记：产品名后的橙色五角星 */
@@ -167,7 +167,7 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
 /* 跨银行视图（收藏★/持仓$）时产品名下方显示代销银行（灰色、小一号） */
 .name-bank { display: block; margin-top: 2px; font-size: calc(11px * var(--fs)); color: #9a97a3; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 收藏模式：每行加高 20%（31px → 37.2px），给名称下方的银行行留出空间 */
-.ptable.star-rows tbody td { height: calc(31px * var(--fs) * 1.2); }
+.ptable.star-rows tbody td { height: auto; min-height: calc(31px * var(--fs) * 1.2); }
 /* 收藏模式：隐藏银行卡片（银行筛选 chip），列表直接展示「不分银行」的所有收藏产品 */
 .hero.star-hidden .bank-row,
 .hero.star-hidden .search-row { display: none; }
@@ -619,9 +619,9 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
 @media (min-width: 760px) {
   .hero { padding: 18px 16px 8px; }
   .table-wrap { max-width: none; margin: 0; }
-  /* 宽度富裕（平板 / 电脑）：产品名称一行显示，不再折成两行 */
+  /* 宽度富裕（平板 / 电脑）：产品名称一行排开。列不再限宽，长名称仍完整可见。 */
   .col-name, td.cell-name { max-width: none; }
-  .name-link { width: auto; max-width: none; display: inline-block; -webkit-line-clamp: unset; overflow: visible; white-space: nowrap; word-break: normal; }
+  .name-link { width: auto; max-width: none; white-space: nowrap; word-break: normal; }
   /* 详情抽屉在所有尺寸下满屏（顶部贴边、无底部留白） */
   .drawer { border-radius: 0; margin-bottom: 0; max-height: 100vh; height: 100%; }
   .modal-lg { max-width: 560px; }
