@@ -1575,10 +1575,13 @@ const server = http.createServer(async (req, res) => {
   if (!file.startsWith(ROOT)) return sendJson(res, 403, { error: "forbidden" });
   fs.readFile(file, (err, data) => {
     if (err) return sendJson(res, 404, { error: "not found", path: rel });
+    const base = path.basename(file);
+    // 图表库不随页面改，允许浏览器缓存。列表页不再内嵌它。
+    const cache = base === "echarts.min.js" ? "public, max-age=604800" : "no-store";
     res.writeHead(200, {
       "Content-Type": MIME[path.extname(file).toLowerCase()] || "application/octet-stream",
       "Content-Length": data.length,
-      "Cache-Control": "no-store",
+      "Cache-Control": cache,
     });
     res.end(data);
   });

@@ -668,33 +668,31 @@ export function queryProductPage(opt) {
   const orderSql = orderMap[sort] || orderMap.name;
   const offset = brief ? 0 : (page - 1) * pageSize;
   const limit = brief ? 5000 : pageSize;
+  // 万收只需要每个产品最近两个净值点。按代码走主键，避免每次打开都对全部净值做窗口排序。
   const items = db.prepare(`
-    WITH ranked AS (
-      SELECT code, nav, nav_date,
-             LAG(nav) OVER (PARTITION BY code ORDER BY nav_date) AS prev_nav,
-             LAG(nav_date) OVER (PARTITION BY code ORDER BY nav_date) AS prev_date,
-             ROW_NUMBER() OVER (PARTITION BY code ORDER BY nav_date DESC) AS rn
-      FROM nav_point
-    ),
-    wan AS (
-      SELECT r.code,
-             CASE
-               WHEN r.prev_nav IS NULL OR r.prev_nav = 0 THEN NULL
-               WHEN IFNULL(p.term, 'daily') != 'daily'
-                    AND r.prev_date IS NOT NULL
-                    AND (julianday(r.nav_date) - julianday(r.prev_date)) >= 4
-                 THEN ((r.nav - r.prev_nav) / r.prev_nav * 10000.0)
-                      / (julianday(r.nav_date) - julianday(r.prev_date))
-               ELSE (r.nav - r.prev_nav) / r.prev_nav * 10000.0
-             END AS daily_wan
-      FROM ranked r
-      JOIN product p ON p.code = r.code
-      WHERE r.rn = 1
-    )
     SELECT p.code AS code, p.bank AS bank, p.name AS name
     FROM product p
-    LEFT JOIN wan w ON w.code = p.code
     LEFT JOIN nav_snapshot s ON s.code = p.code
+    LEFT JOIN (
+      SELECT code,
+             CASE
+               WHEN prev_nav IS NULL OR prev_nav = 0 OR nav IS NULL THEN NULL
+               WHEN IFNULL(term, 'daily') != 'daily'
+                    AND prev_date IS NOT NULL
+                    AND (julianday(nav_date) - julianday(prev_date)) >= 4
+                 THEN ((nav - prev_nav) / prev_nav * 10000.0)
+                      / (julianday(nav_date) - julianday(prev_date))
+               ELSE (nav - prev_nav) / prev_nav * 10000.0
+             END AS daily_wan
+      FROM (
+        SELECT p2.code AS code, p2.term AS term,
+               (SELECT nav FROM nav_point WHERE code = p2.code ORDER BY nav_date DESC LIMIT 1) AS nav,
+               (SELECT nav_date FROM nav_point WHERE code = p2.code ORDER BY nav_date DESC LIMIT 1) AS nav_date,
+               (SELECT nav FROM nav_point WHERE code = p2.code ORDER BY nav_date DESC LIMIT 1 OFFSET 1) AS prev_nav,
+               (SELECT nav_date FROM nav_point WHERE code = p2.code ORDER BY nav_date DESC LIMIT 1 OFFSET 1) AS prev_date
+        FROM product p2
+      )
+    ) w ON w.code = p.code
     WHERE ${whereSql}
     ORDER BY ${orderSql}
     LIMIT ? OFFSET ?
