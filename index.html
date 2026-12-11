@@ -2773,7 +2773,9 @@ window.CANDIDATES = [];
     const _cur = o.quotaCurrency || o.currency;
     const _sale = o.quotaSaleStatus || o.saleStatus;
     let k = null, t = "";
-    if ((_qN != null && _qN <= 0) || _qs === "sold_out") { k = "out"; t = "已售罄"; }
+    if (_qt === "有额度") { k = "ok"; t = "有额度"; }
+    else if (_qt === "没有") { k = "out"; t = "没有"; }
+    else if ((_qN != null && _qN <= 0) || _qs === "sold_out") { k = "out"; t = "已售罄"; }
     // 文本额度（工行/中行/光大/民生等）：只显示金额数量，「剩余 / 存续规模 / 元」等文字一律过滤掉
     else if (_qt) { k = /紧张/.test(_qt) ? "tight" : "ok"; t = quotaAmountOnly(_qt, _cur) || _qt; }
     else if (_qN != null && _qN > 0) { k = "ok"; t = fmtQuota(_qN, _cur); if (_sale === "TIGHT") { k = "tight"; } }
@@ -3012,7 +3014,11 @@ window.CANDIDATES = [];
     const _qt = r.quotaText || null; // 工行网银文本额度（如 ">1亿元"/"8000万"）
     const _cur = r.quotaCurrency, _sale = r.quotaSaleStatus;
     let _qk = null, _qtxt = "";
-    if ((_qN != null && _qN <= 0) || _qs === "sold_out") {
+    if (_qt === "有额度") {
+      _qk = "ok"; _qtxt = "有额度";
+    } else if (_qt === "没有") {
+      _qk = "out"; _qtxt = "没有";
+    } else if ((_qN != null && _qN <= 0) || _qs === "sold_out") {
       _qk = "out"; _qtxt = "已售罄";
     } else if (_qt) {
       // 文本额度（工行/中行/光大/民生等）：只显示金额数量，「剩余 / 存续规模 / 元」等文字过滤掉；含"紧张"→橙色
@@ -4151,6 +4157,7 @@ window.CANDIDATES = [];
       currency: (quota && quota.currency) || null,
       quotaState: (quota && quota.quotaState) || null,
       quotaText: (quota && quota.quotaText) || null,
+      isQuotaTension: (quota && quota.isQuotaTension) || null,
       navVia: pr.navVia || null,
       navPort: (pr.navPort != null) ? pr.navPort : null,
       // 2026-10-30 增量抓取：本轮净值腿按 since 只回「新增点」，可能 0 点（= 已是最新）。
@@ -4666,6 +4673,7 @@ window.CANDIDATES = [];
       currency: qManual ? null : (quotaSrc.currency || (prev && prev.currency) || null),
       quotaState: qManual ? "sold_out" : (quotaSrc.quotaState || (prev && prev.quotaState) || null),
       quotaText: qManual ? "售罄" : (quotaSrc.quotaText || (prev && prev.quotaText) || null),
+      isQuotaTension: qManual ? null : (quotaSrc.isQuotaTension || (prev && prev.isQuotaTension) || null),
       // 手动售罄标记随对象持久保留（取消标记置 false；数据源驱动的为 null）
       quotaManual: qManual ? true : ((prev && prev.quotaManual) || null),
       benchmark: (info.benchmark != null) ? trimBenchmark(info.benchmark)
@@ -5351,12 +5359,12 @@ window.CANDIDATES = [];
     const o = store[code] || (store[code] = {});
     if (o.quotaManual === true) {
       o.remainQuota = null; o.remainQuotaPct = null; o.saleStatus = null;
-      o.quotaState = null; o.quotaText = null; o.currency = null;
+      o.quotaState = null; o.quotaText = null; o.currency = null; o.isQuotaTension = null;
       o.quotaManual = false;
       persistLookupReal(code, o, o.bank);
       toast("已取消售罄标记（恢复数据源驱动，下次刷额度回填）");
     } else {
-      o.quotaState = "sold_out"; o.quotaText = "售罄"; o.remainQuota = null;
+      o.quotaState = "sold_out"; o.quotaText = "售罄"; o.remainQuota = null; o.isQuotaTension = null;
       o.quotaManual = true;
       persistLookupReal(code, o, o.bank);
       toast("已手动标记为售罄（刷额度不会覆盖）");
@@ -5460,7 +5468,7 @@ window.CANDIDATES = [];
         if (!o) continue;
         if (o.quotaManual === true) continue; // 手动售罄标记是用户意图、非陈旧值，不随清额度清除
         o.remainQuota = null; o.remainQuotaPct = null; o.saleStatus = null;
-        o.quotaState = null; o.quotaText = null; o.currency = null;
+        o.quotaState = null; o.quotaText = null; o.currency = null; o.isQuotaTension = null;
         persistLookupReal(c, o, o.bank); // 同步 localStorage（data-sync 再推服务端）
       }
       // 2026-10-27 修复：同时清空「列表行」里的额度副本（build 时从 MULTI_REAL 复制进 store.rows 的独立对象），

@@ -1043,7 +1043,7 @@ export async function icbcLive(code, opts = {}) {
  *       establishDate / periodTerm / dayPerPeriod / dayPerPeriodWord /
  *       benchmarkWord(业绩基准原文) / productSize(存续规模) / indiAmtRem /
  *       subPosUp(个人持仓上限) / purPosUp(单日申购上限) / saleState / productState /
- *       isQuotaTension(Y=额度紧张) / nav / updateDate / newYield。
+ *       isQuotaTension(N=有额度，Y=没有) / nav / updateDate / newYield。
  *   PsnxWmpProductSummaryQueryOutlay 产品概要：productShortName / productLongName、
  *     debtRegistrationCode(登记编码)、customerRiskLevels(风险等级 C2..C5，取最低档映射 R)、
  *     performanceBenchmark(业绩基准)。现仅作详情缺失项兜底。
@@ -1309,35 +1309,37 @@ export async function bocFetch(code, opts = {}) {
   }
   if (!series.length && !opts.infoOnly && !__infoMode && !__quotaMode) return null;
 
-  // ── 额度 / 规模：详情已在上方取到（det），此处只做口径整理，不再重复请求。
-  //   中行对开放式产品不披露「剩余可申购金额」（indiAmtRem 恒 null），能拿到的是：
-  //     productSize 存续规模（元）→ 作为额度口径落 quotaText（前端直接显示文本）
-  //     subPosUp    个人持仓上限   purPosUp 单日申购上限
-  //   三态判定沿用原逻辑：售罄 / 有额度 / 未知。
+  // ── 额度：详情已在上方取到（det），此处只做口径整理，不再重复请求。
+  //   额度列只认 isQuotaTension：N=有额度，Y=没有。
+  //   开放式产品的 indiAmtRem / productSize 不是剩余可购额度，不再写入额度列。
+  //   productSize 仍留在 scale，供其它口径使用。
   let remainQuota = null, saleStatus = null, currency = null, quotaState = null, quotaText = null;
   let scale = null, buyLimitPersonal = null, buyLimitDaily = null;
+  let isQuotaTension = null;
   if (det) {
     currency = bocCurrency(det.currencyCode);
-    // isQuotaTension=Y 标「额度紧张」；saleState/productState="0" 视为在售(ON_SALE)
-    saleStatus = det.isQuotaTension === "Y" ? "TIGHT"
-      : ((det.saleState === "0" || det.productState === "0") ? "ON_SALE" : (det.saleState != null ? String(det.saleState) : null));
-    const indiNum = (det.indiAmtRem != null && det.indiAmtRem !== "") ? Number(det.indiAmtRem) : null;
-    const saleNum = (det.saleNumRemained != null && det.saleNumRemained !== "") ? Number(det.saleNumRemained) : null;
-    if (indiNum != null && Number.isFinite(indiNum)) {
-      if (indiNum <= 0) quotaState = "sold_out";
-      else { remainQuota = indiNum; quotaState = "available"; }
-    } else if (saleNum != null && Number.isFinite(saleNum)) {
-      if (saleNum <= 0) quotaState = "sold_out";
-      else { remainQuota = saleNum; quotaState = "available"; }
+    saleStatus = (det.saleState === "0" || det.productState === "0") ? "ON_SALE" : (det.saleState != null ? String(det.saleState) : null);
+    const tension = String(det.isQuotaTension == null ? "" : det.isQuotaTension).trim().toUpperCase();
+    if (tension === "N" || tension === "Y") {
+      isQuotaTension = tension;
+      remainQuota = null;
+      quotaState = tension === "N" ? "available" : "sold_out";
+      quotaText = tension === "N" ? "有额度" : "没有";
     } else {
-      quotaState = (det.saleState === "0" || det.productState === "0") ? "available" : null;
+      const indiNum = (det.indiAmtRem != null && det.indiAmtRem !== "") ? Number(det.indiAmtRem) : null;
+      const saleNum = (det.saleNumRemained != null && det.saleNumRemained !== "") ? Number(det.saleNumRemained) : null;
+      if (indiNum != null && Number.isFinite(indiNum)) {
+        if (indiNum <= 0) quotaState = "sold_out";
+        else { remainQuota = indiNum; quotaState = "available"; }
+      } else if (saleNum != null && Number.isFinite(saleNum)) {
+        if (saleNum <= 0) quotaState = "sold_out";
+        else { remainQuota = saleNum; quotaState = "available"; }
+      } else {
+        quotaState = (det.saleState === "0" || det.productState === "0") ? "available" : null;
+      }
     }
-    // 存续规模（元）→ 文本额度，供前端「额度」位显示（与工行 quotaText 同一条渲染路径）
     const ps = Number(det.productSize);
-    if (Number.isFinite(ps) && ps > 0) {
-      scale = ps;
-      quotaText = "存续规模 " + (ps >= 1e8 ? (ps / 1e8).toFixed(2) + "亿元" : (ps / 1e4).toFixed(2) + "万元");
-    }
+    if (Number.isFinite(ps) && ps > 0) scale = ps;
     const sp = Number(det.subPosUp);
     if (Number.isFinite(sp) && sp > 0) buyLimitPersonal = sp;
     const pp = Number(det.purPosUp);
@@ -1374,9 +1376,10 @@ export async function bocFetch(code, opts = {}) {
     saleStatus,
     currency,
     quotaState,
-    // 中行开放式产品不披露「剩余可申购金额」，额度口径是存续规模 + 两类申购上限。
-    quotaText,          // 如「存续规模 7507.28万元」（前端直接渲染）
-    scale,              // 存续规模（元）
+    // isQuotaTension：N→额度列「有额度」，Y→「没有」。原始值一并带回，随 quotaText 落库。
+    isQuotaTension,
+    quotaText,
+    scale,              // 存续规模（元），不写入额度列
     buyLimitPersonal,   // 个人持仓上限（元）
     buyLimitDaily,      // 单日申购上限（元）
     managerCode: (det && det.managerCode) || null,
@@ -3981,6 +3984,7 @@ export async function fetchProductFull(code, opts = {}) {
       currency: cand.currency || null,
       quotaState: cand.quotaState || null,
       quotaText: cand.quotaText || null, // 工行网银文本额度（如 ">1亿元"/"8000万"），数值不可靠时前端直接显示文本
+      isQuotaTension: cand.isQuotaTension || null, // 中行：N=有额度，Y=没有
     };
     quotaFrom = quotaKeys[i];
     break;
