@@ -75,6 +75,11 @@ button { font-family: inherit; border: none; background: none; cursor: pointer; 
   padding: 12px 12px 10px; box-shadow: var(--card-shadow);
 }
 .panel-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.quota-filter { display: inline-flex; align-items: center; gap: 6px; color: #555; font-size: calc(13px * var(--fs)); }
+.quota-filter select {
+  border: 1px solid #e0e2ee; border-radius: 10px; padding: 6px 8px; background: #f8f9fd;
+  font-size: inherit; color: #333;
+}
 .big-tabs { display: flex; background: #eef0f6; border-radius: 12px; padding: 3px; }
 .big-tab {
   padding: 8px 22px; border-radius: 10px; font-size: calc(16px * var(--fs) * 0.95); font-weight: 600; color: #666;
@@ -809,6 +814,15 @@ try { var _fs = parseFloat(localStorage.getItem("observer_fs")); if (_fs > 0) do
 <div class="hero">
   <div class="panel">
     <div class="panel-head">
+      <label class="quota-filter" title="按额度列筛选，全表生效">额度
+        <select id="quotaFilter">
+          <option value="">全部</option>
+          <option value="ok">有额度</option>
+          <option value="none">没有</option>
+          <option value="out">已售罄</option>
+          <option value="unknown">未知</option>
+        </select>
+      </label>
       <div class="head-icons">
         <button class="icon-btn" id="btnRefresh" title="所有产品刷新"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
         <button class="icon-btn" id="btnHeld" title="只看持有"><span aria-hidden="true">$</span></button>
@@ -1568,22 +1582,22 @@ window.MULTI_REAL = window.MULTI_REAL || {};
         // 原文留档（列表里展示剪短版，详情/悬浮看全文）
         if (_real.benchmarkFull) seed.benchmarkFull = _real.benchmarkFull;
       }
-      if (_real.remainQuota != null || _real.quotaState || _real.quotaText) {
-        _quota = {
-          remainQuota: _real.remainQuota,
-          remainQuotaPct: _real.remainQuotaPct != null ? _real.remainQuotaPct : null,
-          quotaCurrency: _real.currency || null,
-          quotaSaleStatus: _real.saleStatus || null,
-          quotaState: _real.quotaState || null,
-          quotaText: _real.quotaText || null,
-        };
-      }
       seed.full = seed.code && seed.name.indexOf(seed.code) >= 0
         ? `${seed.manager}${seed.name}` : `${seed.manager}${seed.name}（${seed.code}）`;
       r_source_flag = "real";
     } else {
       series = genNavSeries(seed, end);
       r_source_flag = "demo";
+    }
+    if (_real && (_real.remainQuota != null || _real.quotaState || _real.quotaText)) {
+      _quota = {
+        remainQuota: _real.remainQuota,
+        remainQuotaPct: _real.remainQuotaPct != null ? _real.remainQuotaPct : null,
+        quotaCurrency: _real.currency || null,
+        quotaSaleStatus: _real.saleStatus || null,
+        quotaState: _real.quotaState || null,
+        quotaText: _real.quotaText || null,
+      };
     }
     const m = computeMetrics(series, seed, end);
     const r = m.row;
@@ -1672,6 +1686,26 @@ window.MULTI_REAL = window.MULTI_REAL || {};
       if (idx >= 0) store.rows[idx] = r; else store.rows.push(r);
       store.hist[r.code] = history;
       store.daily[r.code] = d;
+      out.push(r);
+    }
+    store.last = fmtTs(new Date());
+    return out;
+  }
+
+  // 全表排序用：服务端按筛选条件给出代码，这里补上真实净值或演示序列后再算指标。
+  // heldCodes 里的产品才留下每日序列，供持有年化；其余不留，避免把全部产品的日历展开留在内存里。
+  function rowsForRanking(codes, nav, heldCodes) {
+    const end = todayCST();
+    const want = new Set((codes || []).map(c => String(c || "").trim().toUpperCase()).filter(Boolean));
+    window.MULTI_REAL = window.MULTI_REAL || {};
+    const out = [];
+    for (const it of catalogue()) {
+      const code = String(it.code || "").trim().toUpperCase();
+      if (!want.has(code)) continue;
+      const real = nav && (nav[code] || nav[it.code]);
+      if (real) window.MULTI_REAL[it.code] = real;
+      const { r, daily } = _computeRow(it, end);
+      if (daily && heldCodes && heldCodes.has && heldCodes.has(r.code)) store.daily[r.code] = daily;
       out.push(r);
     }
     store.last = fmtTs(new Date());
@@ -1992,7 +2026,7 @@ window.MULTI_REAL = window.MULTI_REAL || {};
   window.Engine = {
     BANKS, TERM_LABEL, TERM_DAYS, HOLIDAYS: Array.from(HOLIDAYS).sort(),
     products, banks, product, refresh: build, rebuildBank, seedRegistryFromString,
-    rowsForCodes, catalogueItems: () => catalogue(),
+    rowsForCodes, rowsForRanking, catalogueItems: () => catalogue(),
     checkCode, saveProduct, deleteProduct, mgProducts,
     exportData, importData, lookup, setIssuer,
     lastRefresh: () => store.last,
@@ -2072,6 +2106,7 @@ window.CANDIDATES = [];
     page: 1,
     pageSize: 20,
     pageCount: 1,
+    quotaFilter: "",
   };
 
   const fmt = {
@@ -2842,7 +2877,8 @@ window.CANDIDATES = [];
       hero.classList.toggle("held-hidden", state.heldOnly);
     }
   }
-  function listQueryParams(brief) {
+  function listQueryParams(brief, extra) {
+    extra = extra || {};
     const params = new URLSearchParams();
     params.set("bank", (state.starOnly || state.heldOnly) ? "all" : (state.bank || "all"));
     params.set("q", state.starOnly ? "" : (state.q || ""));
@@ -2850,6 +2886,8 @@ window.CANDIDATES = [];
     params.set("order", state.order || "desc");
     if (state.starOnly) params.set("fav", "1");
     if (state.heldOnly && HELD_CODES) params.set("codes", [...HELD_CODES].join(","));
+    if (state.quotaFilter && !extra.skipQuota) params.set("quota", state.quotaFilter);
+    if (extra.rank) params.set("rank", "1");
     if (brief) params.set("brief", "1");
     else {
       params.set("page", String(state.page || 1));
@@ -2866,7 +2904,58 @@ window.CANDIDATES = [];
   }
   let _listReq = 0;
   let _pageTimer = null;
-  async function renderTable() {
+  let _rankCache = null;
+  // 这几列能在数据库里对全部产品排完再分页。其余列的数字在页面上才算出来，
+  // 只排当前页会让下一页接不上，所以改成先取全表再排。
+  const SERVER_SORT = new Set(["name", "risk", "established", "navDate", "cycleDays", "holdDays", "estDays", "dailyWan"]);
+  function rankFilterSig() {
+    const held = state.heldOnly && HELD_CODES ? [...HELD_CODES].sort().join(",") : "";
+    return [state.bank || "", state.q || "", state.starOnly ? 1 : 0, state.heldOnly ? 1 : 0, state.quotaFilter || "", held].join("\0");
+  }
+  function showList(rows, total) {
+    const tbody = $("#tbody");
+    state.rows = rows;
+    state.listRows = rows;
+    state.lastRefresh = Engine.lastRefresh();
+    const _prevMsg = !state.starOnly && !state.heldOnly && state.bankRefreshMsg
+      && state.bankRefreshMsg[state.bank === "all" ? "_all_" : state.bank];
+    const nextFoot = _prevMsg
+      ? _prevMsg
+      : (state.heldOnly
+        ? `共 ${total} 个持仓产品 · 第 ${state.page}/${state.pageCount} 页`
+        : (state.starOnly
+          ? `共 ${total} 个收藏产品 · 第 ${state.page}/${state.pageCount} 页`
+          : `共 ${total} 个产品 · 第 ${state.page}/${state.pageCount} 页 · 更新于 ${state.lastRefresh}`));
+    if (footMsgHeld()) _footPending = nextFoot;
+    else state.footDefault = nextFoot;
+    setFootMsg();
+    const pager = $("#pager");
+    const label = $("#pageLabel");
+    const prev = $("#pagePrev");
+    const next = $("#pageNext");
+    if (pager) pager.hidden = total <= 0;
+    if (label) label.textContent = `第 ${state.page} / ${state.pageCount} 页，每页 ${state.pageSize} 条`;
+    if (prev) prev.disabled = state.page <= 1;
+    if (next) next.disabled = state.page >= state.pageCount;
+    if (!rows.length) {
+      if (tbody) tbody.innerHTML = "";
+      $("#emptyTip").classList.remove("hidden");
+      return;
+    }
+    $("#emptyTip").classList.add("hidden");
+    if (tbody) tbody.innerHTML = rows.map(r => rowHtml(r)).join("");
+    const wrap = $("#tableWrap"); if (wrap) wrap.scrollTop = 0;
+  }
+  function showListError(why) {
+    setFootMsg("产品列表加载失败：" + why);
+    const tbody = $("#tbody");
+    if (!tbody || tbody.children.length) return;
+    tbody.innerHTML = "";
+    $("#emptyTip").classList.remove("hidden");
+    const pager = $("#pager"); if (pager) pager.hidden = true;
+  }
+  async function renderTable(opt) {
+    if (!SERVER_SORT.has(state.sort || "dailyWan")) return renderRankedTable(opt);
     const tbody = $("#tbody");
     applyStarModeUI();
     const req = ++_listReq;
@@ -2877,12 +2966,7 @@ window.CANDIDATES = [];
     } catch (e) { data = null; }
     if (req !== _listReq) return;
     if (!data || data.ok === false) {
-      const why = (data && data.message) || "服务没有返回产品列表";
-      setFootMsg("产品列表加载失败：" + why);
-      if (!tbody || tbody.children.length) return;
-      tbody.innerHTML = "";
-      $("#emptyTip").classList.remove("hidden");
-      const pager = $("#pager"); if (pager) pager.hidden = true;
+      showListError((data && data.message) || "服务没有返回产品列表");
       return;
     }
     state.page = data.page || 1;
@@ -2899,40 +2983,45 @@ window.CANDIDATES = [];
     rows = codes.map(c => byCode.get(c)).filter(Boolean);
     rows.forEach(r => { r.heldAnn = heldAnnRate(r.code); });
     if (data.sortLocal) rows = sortRows(rows);
-    state.rows = rows;
-    state.listRows = rows;
-    state.lastRefresh = Engine.lastRefresh();
-    const total = data.total || 0;
-    const _prevMsg = !state.starOnly && !state.heldOnly && state.bankRefreshMsg
-      && state.bankRefreshMsg[state.bank === "all" ? "_all_" : state.bank];
-    const nextFoot = _prevMsg
-      ? _prevMsg
-      : (state.heldOnly
-        ? `共 ${total} 个持仓产品 · 第 ${state.page}/${state.pageCount} 页`
-        : (state.starOnly
-          ? `共 ${total} 个收藏产品 · 第 ${state.page}/${state.pageCount} 页`
-          : (state.bank === "all"
-            ? `共 ${total} 个产品 · 第 ${state.page}/${state.pageCount} 页 · 更新于 ${state.lastRefresh}`
-            : `共 ${total} 个产品 · 第 ${state.page}/${state.pageCount} 页 · 更新于 ${state.lastRefresh}`)));
-    // 失败原因、刷新结果等明确脚注先停留 FOOT_HOLD_MS，列表重绘先记下来，到点再换上。
-    if (footMsgHeld()) _footPending = nextFoot;
-    else state.footDefault = nextFoot;
-    setFootMsg();
-    const pager = $("#pager");
-    const label = $("#pageLabel");
-    const prev = $("#pagePrev");
-    const next = $("#pageNext");
-    if (pager) pager.hidden = total <= 0;
-    if (label) label.textContent = `第 ${state.page} / ${state.pageCount} 页，每页 ${state.pageSize} 条`;
-    if (prev) prev.disabled = state.page <= 1;
-    if (next) next.disabled = state.page >= state.pageCount;
-    if (!rows.length) { tbody.innerHTML = ""; $("#emptyTip").classList.remove("hidden"); return; }
-    $("#emptyTip").classList.add("hidden");
-    tbody.innerHTML = rows.map(r => rowHtml(r)).join("");
-    const wrap = $("#tableWrap"); if (wrap) wrap.scrollTop = 0;
+    showList(rows, data.total || 0);
+  }
+  async function renderRankedTable(opt) {
+    const req = ++_listReq;
+    applyStarModeUI();
+    const sig = rankFilterSig();
+    if (!_rankCache || _rankCache.sig !== sig) {
+      const footEl = $("#footMsg");
+      if (footEl && !footMsgHeld()) footEl.textContent = "正在按全表排序…";
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (req !== _listReq) return;
+      let data = null;
+      try {
+        const resp = await fetch("./api/products?" + listQueryParams(true, { rank: true }), { cache: "no-cache" });
+        if (resp.ok) data = await resp.json();
+      } catch (e) { data = null; }
+      if (req !== _listReq) return;
+      if (!data || data.ok === false) {
+        showListError((data && data.message) || "服务没有返回产品列表");
+        return;
+      }
+      const codes = (data.items || []).map(it => it.code);
+      _rankCache = { sig, rows: Engine.rowsForRanking(codes, data.nav || {}, HELD_CODES) };
+    }
+    if (req !== _listReq) return;
+    const ranked = sortRows(_rankCache.rows.map((r) => {
+      r.heldAnn = heldAnnRate(r.code);
+      return r;
+    }));
+    const total = ranked.length;
+    const pageSize = state.pageSize || 20;
+    state.pageCount = Math.max(1, Math.ceil(total / pageSize) || 1);
+    if (state.page > state.pageCount) state.page = state.pageCount;
+    if (state.page < 1) state.page = 1;
+    const start = (state.page - 1) * pageSize;
+    showList(ranked.slice(start, start + pageSize), total);
   }
   async function fetchBriefItems() {
-    const resp = await fetch("./api/products?" + listQueryParams(true), { cache: "no-cache" });
+    const resp = await fetch("./api/products?" + listQueryParams(true, { skipQuota: true }), { cache: "no-cache" });
     if (!resp.ok) return state.listRows || [];
     const data = await resp.json();
     const cat = new Map((Engine.catalogueItems ? Engine.catalogueItems() : []).map(it => [String(it.code || "").toUpperCase(), it]));
@@ -3489,6 +3578,7 @@ window.CANDIDATES = [];
       Promise.all(jobs).then(results => {
         const failed = results.filter(d => !d || d.ok === false);
         if (Array.isArray(state.favs)) state.favs = state.favs.filter(c => codes.indexOf(c) < 0);
+        _rankCache = null;
         renderMgBanks(); renderManage(); renderTable(); renderBanks();
         if (failed.length) toast(failed[0].message || "有产品没有从服务器删掉");
         else toast(`已从服务器删除 ${codes.length} 个产品`);
@@ -3676,6 +3766,7 @@ window.CANDIDATES = [];
       if (!d || d.ok === false) { showEditErr((d && d.message) || "保存失败"); return; }
       closeEdit();
       toast(d.message || "已保存");
+      _rankCache = null;
       renderTable(); renderBanks(); loadManage();
     });
   }
@@ -3683,6 +3774,7 @@ window.CANDIDATES = [];
   function afterManage(d) {
     if (d && d.ok === false) { toast(d.message || "操作失败"); return; }
     toast(d.message || "已完成");
+    _rankCache = null;
     renderTable(); renderBanks(); loadManage();
   }
 
@@ -4864,7 +4956,7 @@ window.CANDIDATES = [];
     catch (e) { ok = false; }
     if (btn) { btn.disabled = false; btn.classList.remove("loading"); }
     _singleRefreshBusy = false;
-    if (!ok) { markFetchFail(code); Engine.refresh(); renderTable(); toast("抓取失败：" + (r.name || code) + " 未抓到"); return; }
+    if (!ok) { markFetchFail(code); Engine.refresh(); _rankCache = null; renderTable(); toast("抓取失败：" + (r.name || code) + " 未抓到"); return; }
     clearFetchFail(code);
     // 落盘已由 probeRealOne → adoptRealSeries 完成；记录手动刷新时间
     try {
@@ -4874,6 +4966,7 @@ window.CANDIDATES = [];
     } catch (e) {}
     state.refreshAt[code] = Date.now();
     Engine.refresh();
+    _rankCache = null;
     renderTable();
     renderBanks();
     // pushLayer("drawer") 幂等，重开抽屉安全；抽屉会重读数据并刷新「净值来源」与「刷新时间」
@@ -5053,6 +5146,7 @@ window.CANDIDATES = [];
   // scope="all"（一级：所有产品刷新）始终显示动态进度；scope="bank"（二级：当前银行）仅当前银行显示。
   // mode="nav"：只刷新净值（信息若已补全则跳过）；mode="info"：强制重新抓取静态信息。
   function runRefreshQueue(todo, scope, btnId, mode) {
+    _rankCache = null;
     return new Promise((resolve) => {
       const token = ++_bankRefresh.token;
       const btn = btnId ? $(btnId) : null;
@@ -5252,10 +5346,16 @@ window.CANDIDATES = [];
     renderBanks(); renderTable();
   });
   $("#pagePrev").addEventListener("click", () => {
-    if (state.page > 1) { state.page -= 1; renderTable(); }
+    if (state.page > 1) { state.page -= 1; renderTable({ keepRank: true }); }
   });
   $("#pageNext").addEventListener("click", () => {
-    if (state.page < state.pageCount) { state.page += 1; renderTable(); }
+    if (state.page < state.pageCount) { state.page += 1; renderTable({ keepRank: true }); }
+  });
+  const quotaSel = $("#quotaFilter");
+  if (quotaSel) quotaSel.addEventListener("change", () => {
+    state.quotaFilter = quotaSel.value || "";
+    state.page = 1;
+    renderTable();
   });
 
   $$(".ptable thead th[data-key]").forEach(th => th.addEventListener("click", () => {
@@ -5370,6 +5470,7 @@ window.CANDIDATES = [];
       toast("已手动标记为售罄（刷额度不会覆盖）");
     }
     openDrawer(code);   // 重绘抽屉（含按钮文案）
+    _rankCache = null;
     renderTable();      // 列表额度列同步
   });
   $("#btnRefreshDetail").addEventListener("click", () => refreshSingleProduct(state.drawerCode));
@@ -5454,6 +5555,7 @@ window.CANDIDATES = [];
   // 失败时残留、误导用户。刷额度成功后写入新值；刷新失败/无额度 → 留空（未知），而非陈旧值。
   // 仅清当前银行（与 clearTimeColumns(scopeBank) 同口径），不动其它银行、不动净值/信息。
   function clearBankQuota(scopeBank) {
+    _rankCache = null;
     try {
       // scope 可以是：银行 key / "all" / code 集合（跨银行视图：只清列表内这些产品）
       const isCodeSet = scopeBank && typeof scopeBank === "object" && typeof scopeBank.has === "function";

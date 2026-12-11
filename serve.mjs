@@ -1361,6 +1361,8 @@ const server = http.createServer(async (req, res) => {
         order: u.searchParams.get("order") || "desc",
         fav: u.searchParams.get("fav"),
         brief: u.searchParams.get("brief"),
+        rank: u.searchParams.get("rank"),
+        quota: u.searchParams.get("quota") || "",
         codes: codes == null ? null : codes,
       });
       return sendJson(res, 200, { ok: true, ...page });

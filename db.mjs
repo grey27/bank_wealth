@@ -649,8 +649,26 @@ export function queryProductPage(opt) {
     where.push(`p.code IN (${codeList.map(() => "?").join(",")})`);
     args.push(...codeList);
   }
+  const quota = String(o.quota || "").trim();
+  // 与列表「额度」列同一判定顺序：有额度 / 没有 / 已售罄 / 未知。
+  if (quota === "ok" || quota === "none" || quota === "out" || quota === "unknown") {
+    where.push(`(
+      CASE
+        WHEN json_extract(s.extra_json, '$.quotaText') = '有额度' THEN 'ok'
+        WHEN json_extract(s.extra_json, '$.quotaText') = '没有' THEN 'none'
+        WHEN (s.remain_quota IS NOT NULL AND s.remain_quota <= 0) OR s.quota_state = 'sold_out' THEN 'out'
+        WHEN json_extract(s.extra_json, '$.quotaText') IS NOT NULL
+             AND TRIM(json_extract(s.extra_json, '$.quotaText')) != '' THEN 'ok'
+        WHEN s.remain_quota IS NOT NULL AND s.remain_quota > 0 THEN 'ok'
+        WHEN s.quota_state = 'available' THEN 'ok'
+        ELSE 'unknown'
+      END
+    ) = ?`);
+    args.push(quota);
+  }
   const whereSql = where.join(" AND ");
-  const total = db.prepare(`SELECT COUNT(*) AS n FROM product p WHERE ${whereSql}`).get(...args).n;
+  const fromSql = "FROM product p LEFT JOIN nav_snapshot s ON s.code = p.code";
+  const total = db.prepare(`SELECT COUNT(*) AS n ${fromSql} WHERE ${whereSql}`).get(...args).n;
   const pageCount = brief ? 1 : Math.max(1, Math.ceil(total / pageSize) || 1);
   if (page > pageCount) page = pageCount;
 
@@ -668,6 +686,29 @@ export function queryProductPage(opt) {
   const orderSql = orderMap[sort] || orderMap.name;
   const offset = brief ? 0 : (page - 1) * pageSize;
   const limit = brief ? 5000 : pageSize;
+  const rank = o.rank === true || o.rank === "1" || o.rank === 1;
+  // 年化、额度、来源等要按页面上看到的值全表排。这里把命中的产品一次返回，
+  // 由页面算完指标再排序、再切页。名称/万收等仍在 SQL 里排完再分页。
+  if (rank || brief) {
+    const items = db.prepare(`
+      SELECT p.code AS code, p.bank AS bank, p.name AS name
+      ${fromSql}
+      WHERE ${whereSql}
+    `).all(...args);
+    const codes = items.map((r) => r.code);
+    return {
+      total: items.length,
+      page: 1,
+      pageSize: items.length,
+      pages: 1,
+      sort,
+      sortLocal: true,
+      rank: !!rank,
+      items: items.map((r) => ({ code: r.code, bank: r.bank, name: r.name || "" })),
+      nav: rank ? readNavForCodes(codes) : {},
+      bankStats: [],
+    };
+  }
   // 万收只需要每个产品最近两个净值点。按代码走主键，避免每次打开都对全部净值做窗口排序。
   const items = db.prepare(`
     SELECT p.code AS code, p.bank AS bank, p.name AS name
