@@ -3,7 +3,7 @@
  * 收藏的排在前面。一路一只，抓完再抓下一只。
  * 现金管理类（净值恒为 1）不写入。已有序列按日期并上，不整段覆盖。
  */
-import { listBocNavTargets, readNavForCodes, touchRefreshAt, upsertNavRecord } from "../db.mjs";
+import { auxGet, auxSet, countBocRefreshSince, listBocNavTargets, readNavForCodes, touchRefreshAt, upsertNavRecord } from "../db.mjs";
 
 const GAP_MS = 400;
 
@@ -83,10 +83,13 @@ async function runOnce(bocFetch) {
   return { ok, skip, fail, total: targets.length };
 }
 
+const NAV_CLAIM = "boc-nav-day";
+
 export function startBocNavSchedule() {
   let lastSuccessDay = "";
   let running = false;
   let nextAllowed = 0;
+  let claimedByThisProcess = false;
   const dayKey = () => new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
   }).format(new Date());
@@ -98,12 +101,29 @@ export function startBocNavSchedule() {
     const m = Number(parts.find((p) => p.type === "minute").value);
     return h * 60 + m;
   };
+  let claimedDay = String(auxGet("schedule", NAV_CLAIM) || "");
+  const today = dayKey();
+  const startedToday = Date.parse(today + "T07:35:00+08:00");
+  if (claimedDay !== today && Number.isFinite(startedToday) && countBocRefreshSince(startedToday) > 0) {
+    claimedDay = today;
+    lastSuccessDay = today;
+    try { auxSet("schedule", NAV_CLAIM, today); } catch (e) {}
+    console.log("[boc-nav] 今天已经更新过净值，启动不再整表重跑");
+  }
   const tick = async () => {
     if (running || Date.now() < nextAllowed) return;
     if (minutes() < 7 * 60 + 35) return;
     const day = dayKey();
     if (lastSuccessDay === day) return;
+    if (claimedDay === day && !claimedByThisProcess) {
+      lastSuccessDay = day;
+      console.log("[boc-nav] 今天的更新已经开始过，这次启动不再重跑");
+      return;
+    }
     running = true;
+    claimedDay = day;
+    claimedByThisProcess = true;
+    try { auxSet("schedule", NAV_CLAIM, day); } catch (e) {}
     try {
       const worker = await import("../scrape/worker.js");
       const result = await runOnce(worker.bocFetch);

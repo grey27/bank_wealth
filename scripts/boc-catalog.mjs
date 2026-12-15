@@ -10,7 +10,7 @@
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readStateFile, writeStateFile, appendBocLog } from "../db.mjs";
+import { auxGet, auxSet, latestBocCatalogOkAt, readStateFile, writeStateFile, appendBocLog } from "../db.mjs";
 const SOURCE = "https://e.boc.cn/ezcms/finance/v1/query";
 const BANK = "boc";
 const PAGE_ROWS = 100;
@@ -293,10 +293,13 @@ export async function syncBocCatalog() {
   return entry;
 }
 
+const CATALOG_CLAIM = "boc-catalog-day";
+
 export function startBocCatalogSchedule() {
   let lastSuccessDay = "";
   let running = false;
   let nextAllowed = 0;
+  let claimedByThisProcess = false;
   const dayKey = () => new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
   }).format(new Date());
@@ -308,12 +311,29 @@ export function startBocCatalogSchedule() {
     const m = Number(parts.find((p) => p.type === "minute").value);
     return h * 60 + m;
   };
+  let claimedDay = String(auxGet("schedule", CATALOG_CLAIM) || "");
+  const today = dayKey();
+  const startedToday = Date.parse(today + "T07:30:00+08:00");
+  if (claimedDay !== today && Number.isFinite(startedToday) && latestBocCatalogOkAt() >= startedToday) {
+    claimedDay = today;
+    lastSuccessDay = today;
+    try { auxSet("schedule", CATALOG_CLAIM, today); } catch (e) {}
+    console.log("[boc-catalog] 今天已经更新过产品库，启动不再重跑");
+  }
   const tick = async () => {
     if (running || Date.now() < nextAllowed) return;
     if (minutes() < 7 * 60 + 30) return;
     const day = dayKey();
     if (lastSuccessDay === day) return;
+    if (claimedDay === day && !claimedByThisProcess) {
+      lastSuccessDay = day;
+      console.log("[boc-catalog] 今天的更新已经开始过，这次启动不再重跑");
+      return;
+    }
     running = true;
+    claimedDay = day;
+    claimedByThisProcess = true;
+    try { auxSet("schedule", CATALOG_CLAIM, day); } catch (e) {}
     try {
       const r = await syncBocCatalog();
       if (r && r.pageErrors && r.pageErrors.length === 0) lastSuccessDay = day;

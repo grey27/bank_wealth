@@ -594,6 +594,23 @@ export function listBocNavTargets() {
   `).all();
 }
 
+export function countBocRefreshSince(ms) {
+  const row = db.prepare(`
+    SELECT COUNT(*) AS n
+    FROM refresh_state r
+    JOIN product p ON p.code = r.code
+    WHERE p.bank = 'boc' AND r.refreshed_at >= ?
+  `).get(Number(ms) || 0);
+  return row ? Number(row.n) || 0 : 0;
+}
+
+export function latestBocCatalogOkAt() {
+  const row = db.prepare("SELECT MAX(ran_at) AS t FROM boc_sync_log WHERE ok = 1").get();
+  if (!row || !row.t) return 0;
+  const n = Date.parse(row.t);
+  return Number.isFinite(n) ? n : 0;
+}
+
 export function touchRefreshAt(code, durationMs) {
   const c = String(code || "").trim().toUpperCase();
   if (!c) return;
