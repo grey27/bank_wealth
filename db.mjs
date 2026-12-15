@@ -212,6 +212,11 @@ CREATE TABLE IF NOT EXISTS aux_map (
 );
 `);
 
+try {
+  const holdingCols = db.prepare("PRAGMA table_info(holding)").all().map((c) => c.name);
+  if (!holdingCols.includes("product_code")) db.exec("ALTER TABLE holding ADD COLUMN product_code TEXT");
+} catch (e) { /* 旧库补列失败时仍按原字段读写 */ }
+
 function parseVal(v) {
   if (typeof v !== "string") return v;
   try { return JSON.parse(v); } catch (e) { return v; }
@@ -861,6 +866,7 @@ export function readLedger() {
   const holdings = db.prepare("SELECT * FROM holding").all().map((r) => ({
     holdingId: r.holding_id,
     productId: r.product_id || "",
+    productCode: r.product_code || "",
     productName: r.product_name || "",
     agencyName: r.agency_name || "",
     productCategory: r.product_category || "",
@@ -884,8 +890,8 @@ export function writeLedger(d) {
   const tx = db.transaction(() => {
     db.prepare("DELETE FROM holding").run();
     const ins = db.prepare(`INSERT INTO holding(
-      holding_id, product_id, product_name, agency_name, product_category, trades_json, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+      holding_id, product_id, product_code, product_name, agency_name, product_category, trades_json, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     for (const h of (d && d.holdings) || []) {
       if (!h) continue;
       const id = String(h.holdingId || h.holding_id || "");
@@ -893,6 +899,7 @@ export function writeLedger(d) {
       ins.run(
         id,
         String(h.productId || h.product_id || ""),
+        String(h.productCode || h.product_code || ""),
         String(h.productName || h.product_name || ""),
         String(h.agencyName || h.agency_name || ""),
         String(h.productCategory || h.product_category || ""),
