@@ -428,19 +428,23 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
 /* ---------- 持仓 ---------- */
 .hold-mask {
   position: fixed; inset: 0; z-index: 130; background: rgba(40, 30, 90, .45);
-  display: flex; justify-content: center; overflow: auto;
+  display: flex; justify-content: center; overflow: hidden;
 }
 .hold-sheet {
-  width: min(860px, 100%); min-height: 100%; background: #f4f2fb;
-  padding: 0 0 28px;
+  width: min(920px, 100%); height: 100%; max-height: 100%;
+  background: #f4f2fb; display: flex; flex-direction: column; min-height: 0;
 }
 .hold-head {
-  display: flex; align-items: center; gap: 8px; color: #fff;
-  padding: 12px 12px 10px; position: sticky; top: 0; z-index: 5; background: #6a5fd0;
+  flex: none; display: flex; align-items: center; gap: 8px; color: #fff;
+  padding: 12px 12px 10px; background: #6a5fd0;
 }
 .hold-head h2 { flex: 1; text-align: center; font-size: calc(17px * var(--fs)); font-weight: 600; }
-.hold-sheet > .card, .hold-sheet > #holdList { margin-left: 12px; margin-right: 12px; }
-.hold-form { display: grid; grid-template-columns: 1.5fr .9fr .9fr auto; gap: 10px; align-items: end; }
+.hold-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 12px 28px; }
+.hold-add, .hold-text {
+  color: #fff; font-size: calc(13px * var(--fs)); font-weight: 700; padding: 4px 8px; white-space: nowrap;
+}
+.hold-add.on { background: rgba(255,255,255,.22); border-radius: 8px; }
+.hold-form { display: grid; grid-template-columns: 1.5fr .9fr .9fr auto; gap: 10px; align-items: end; margin-bottom: 10px; }
 .hold-field { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .hold-field label, .hold-inline label { font-size: calc(12px * var(--fs)); color: #888; }
 .hold-field input, .hold-inline input {
@@ -463,25 +467,53 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
 .hold-suggest button em { font-style: normal; color: #8a8796; margin-left: 6px; }
 .hold-suggest button:hover { background: #f6f4ff; }
 .hold-empty { color: #8a8796; font-size: calc(13px * var(--fs)); padding: 8px 2px 2px; line-height: 1.5; }
+.hold-sum {
+  display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline;
+  margin-bottom: 10px; padding: 0 2px; color: #5c5870; font-size: calc(12.5px * var(--fs));
+}
+.hold-sum b { color: #222; font-variant-numeric: tabular-nums; }
+.hold-card.card { padding: 12px; }
 .hold-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.hold-card-top b { font-size: calc(16px * var(--fs)); color: #222; cursor: pointer; }
+.hold-card-top b { font-size: calc(15px * var(--fs)); color: #222; cursor: pointer; }
 .hold-card-top em { display: block; font-style: normal; color: #8a8796; font-size: calc(12px * var(--fs)); margin-top: 2px; }
-.hold-del { color: #a35b00; font-size: calc(12px * var(--fs)); padding: 4px 8px; }
-.hold-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
-.hold-metrics div { background: #f6f7fc; border-radius: 12px; padding: 10px 8px; text-align: center; }
-.hold-metrics i { display: block; font-style: normal; font-size: calc(11.5px * var(--fs)); color: #888; margin-bottom: 4px; }
-.hold-metrics b { font-size: calc(15px * var(--fs)); }
-.hold-meta { margin-top: 10px; color: #666; font-size: calc(12.5px * var(--fs)); line-height: 1.55; }
-.hold-days { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: calc(12.5px * var(--fs)); }
-.hold-days th, .hold-days td { padding: 6px 4px; text-align: right; border-bottom: 1px solid #f0eefa; }
+.hold-del { color: #a35b00; font-size: calc(12px * var(--fs)); padding: 4px 2px; background: none; }
+.hold-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.hold-metrics div { background: #f6f7fc; border-radius: 10px; padding: 7px 4px; text-align: center; }
+.hold-metrics i { display: block; font-style: normal; font-size: calc(11px * var(--fs)); color: #888; margin-bottom: 2px; }
+.hold-metrics b { font-size: calc(14px * var(--fs)); }
+.hold-meta { margin-top: 8px; color: #777; font-size: calc(12px * var(--fs)); line-height: 1.45; }
+.hold-actions { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+.hold-actions button { color: #6a5fd0; font-size: calc(12.5px * var(--fs)); font-weight: 700; padding: 2px 0; }
+.hold-actions button.on { color: #3a2f8f; }
+.hold-fold { display: none; margin-top: 8px; }
+.hold-fold.open { display: block; }
+.hold-days-wrap { max-height: 240px; overflow: auto; border-radius: 10px; background: #fafaff; }
+.hold-days { width: 100%; border-collapse: collapse; font-size: calc(12.5px * var(--fs)); }
+.hold-days th, .hold-days td { padding: 6px 8px; text-align: right; border-bottom: 1px solid #f0eefa; }
 .hold-days th:first-child, .hold-days td:first-child { text-align: left; color: #666; }
-.hold-days th { color: #999; font-weight: 600; }
-.hold-inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 12px; }
-.hold-inline label { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 140px; }
+.hold-days th { position: sticky; top: 0; background: #f3f1fb; color: #888; font-weight: 600; }
+.hold-inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 8px; }
+.hold-inline label { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 120px; }
 .hold-note { margin-top: 8px; color: #a35b00; font-size: calc(12px * var(--fs)); }
+.hold-card-title { display: flex; align-items: center; justify-content: space-between; }
+.hold-card-title .hold-text { color: #6a5fd0; }
+.hold-lot {
+  display: grid; grid-template-columns: 1.15fr 1fr auto auto auto; gap: 6px; align-items: center; margin-top: 8px;
+}
+.hold-lot input {
+  min-height: 32px; padding: 4px 8px; border: 1px solid #e3e0f2; border-radius: 8px;
+  background: #f7f6fc; font-size: calc(13px * var(--fs)); color: #222; width: 100%;
+}
+.hold-lot-nav { color: #8a8796; font-size: calc(11.5px * var(--fs)); white-space: nowrap; }
+.hold-mini {
+  min-height: 32px; padding: 0 10px; border-radius: 8px; background: #6a5fd0; color: #fff;
+  font-weight: 700; font-size: calc(12.5px * var(--fs));
+}
 @media (max-width: 720px) {
   .hold-form, .hold-metrics { grid-template-columns: 1fr 1fr; }
   .hold-save { grid-column: 1 / -1; }
+  .hold-lot { grid-template-columns: 1fr 1fr; }
+  .hold-lot-nav { grid-column: 1 / -1; }
 }
 
 /* ---------- 设置弹层 ---------- */
@@ -981,9 +1013,9 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
     </div>
 
     <div class="card" id="holdCard">
-      <div class="card-title">我的持仓</div>
-      <div id="dHoldBody"><p class="hold-empty">填写购入日期和金额，按当天净值换算份额，自动计算每日收益和持仓年化。</p></div>
-      <div class="hold-inline">
+      <div class="card-title hold-card-title"><span>我的持仓</span><button type="button" class="hold-text" id="btnToggleHoldForm">记一笔</button></div>
+      <div id="dHoldBody"><p class="hold-empty">还没有购入记录。点「记一笔」填写日期和金额。</p></div>
+      <div class="hold-inline hidden" id="dHoldForm">
         <label>购入日期<input id="dHoldDate" type="date"></label>
         <label>购入金额（元）<input id="dHoldAmt" inputmode="decimal" placeholder="10000"></label>
         <button type="button" id="btnSaveHold">记入</button>
@@ -1068,9 +1100,10 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
     <header class="hold-head">
       <button class="icon-btn" id="btnCloseHold" type="button">✕</button>
       <h2>持仓</h2>
-      <span style="width:34px"></span>
+      <button class="hold-add" id="btnAddHold" type="button">记一笔</button>
     </header>
-    <form class="card hold-form" id="holdForm">
+    <div class="hold-body">
+    <form class="card hold-form hidden" id="holdForm">
       <div class="hold-field">
         <label for="holdQ">产品</label>
         <input id="holdQ" placeholder="名称或代码" autocomplete="off">
@@ -1084,9 +1117,10 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
         <label for="holdAmt">购入金额（元）</label>
         <input id="holdAmt" inputmode="decimal" placeholder="10000" required>
       </div>
-      <button class="hold-save" type="submit">记入持仓</button>
+      <button class="hold-save" type="submit">记入</button>
     </form>
     <div id="holdList"></div>
+    </div>
   </section>
 </div>
 
@@ -2280,7 +2314,8 @@ window.CANDIDATES = [];
         if (!c) return;
         codes.add(c);
         // 持有年化率：买入与赎回/卖出都要进纯函数。确认日优先，缺确认日才回落交易日。
-        const trades = (x.trades || []).map(t => ({
+        const trades = (x.trades || []).map((t, i) => ({
+          idx: i,
           type: t.type,
           date: t.confirmDate || t.tradeDate || t.date || "",
           userDate: t.tradeDate || t.date || t.confirmDate || "",
@@ -2388,33 +2423,59 @@ window.CANDIDATES = [];
       prevDate = p.date;
     });
     const buys = (trades || []).filter(t => !t.type || t.type === "buy");
-    return { ann, last: days.length ? days[days.length - 1] : null, recent: days.slice(-8).reverse(), buys };
+    return { ann, last: days.length ? days[days.length - 1] : null, recent: days.slice(-30).reverse(), buys };
   }
-  function holdStatsHtml(snap, demo) {
+  function lotAmount(b) {
+    if (Number(b.amount) > 0) return Number(b.amount);
+    if (Number(b.nav) > 0 && Number(b.shares) > 0) return Number(b.shares) * Number(b.nav);
+    return null;
+  }
+  function holdStatsHtml(snap, demo, code) {
     if (!snap || !snap.last) {
       return '<p class="hold-empty">已记录购入，但这只产品还没有可用于计算的净值。</p>';
     }
     const last = snap.last;
     const ann = snap.ann;
-    const lots = (snap.buys || []).map(b => {
-      const amt = Number(b.amount) > 0 ? Number(b.amount) : (Number(b.nav) > 0 ? Number(b.shares) * Number(b.nav) : null);
-      const navBit = Number(b.nav) > 0 ? `，净值 ${Number(b.nav).toFixed(4)}` : "";
-      const shown = b.userDate || b.date;
-      const navDate = b.date && shown && b.date !== String(shown).slice(0, 10) ? `（确认 ${b.date}）` : "";
-      return `${String(shown).slice(0, 10)} 购入 ${amt == null ? "--" : yuanText(amt, false)} 元${navBit}${navDate}`;
-    }).join("；");
+    const buys = snap.buys || [];
+    const safe = escHtml(code || "");
+    const lotRows = buys.map(b => {
+      const amt = lotAmount(b);
+      const shown = String(b.userDate || b.date).slice(0, 10);
+      const nav = Number(b.nav) > 0 ? Number(b.nav).toFixed(4) : "--";
+      const confirm = b.date && shown && b.date !== shown ? `确认 ${b.date}` : "";
+      return `<div class="hold-lot">
+        <input type="date" value="${shown}" data-lot-date="${safe}" data-idx="${b.idx}">
+        <input inputmode="decimal" value="${amt == null ? "" : amt.toFixed(2)}" data-lot-amt="${safe}" data-idx="${b.idx}">
+        <span class="hold-lot-nav">净值 ${nav}${confirm ? " · " + confirm : ""}</span>
+        <button type="button" class="hold-mini" data-save-lot="${safe}" data-idx="${b.idx}">保存</button>
+        <button type="button" class="hold-del" data-del-lot="${safe}" data-idx="${b.idx}">删除</button>
+      </div>`;
+    }).join("");
     const rows = (snap.recent || []).map(d => `<tr>
       <td>${d.date}</td><td>${d.nav.toFixed(4)}</td><td>${yuanHtml(d.dayPnl)}</td><td>${yuanHtml(d.pnl)}</td>
     </tr>`).join("");
-    return `<div class="hold-metrics">
+    return `<div data-hold-root>
+    <div class="hold-metrics">
       <div><i>当日收益</i><b>${yuanHtml(last.dayPnl)}</b></div>
       <div><i>累计收益</i><b>${yuanHtml(last.pnl)}</b></div>
       <div><i>持仓年化</i><b>${ann ? fmt.pct(ann.ann) : '<span class="val-zero">--</span>'}</b></div>
       <div><i>当前市值</i><b>${yuanText(last.value, false)}</b></div>
     </div>
-    <p class="hold-meta">${lots || "暂无购入记录"}<br>投入 ${yuanText(last.cost, false)} 元 · 剩余 ${last.shares.toFixed(2)} 份 · 最新净值 ${last.date}${ann ? ` · 加权持有 ${ann.avgDays} 天` : ""}</p>
-    ${demo ? '<p class="hold-note">这只产品还没有银行净值，下面的收益按演示净值估算。</p>' : ""}
-    <table class="hold-days"><thead><tr><th>日期</th><th>净值</th><th>当日收益</th><th>累计收益</th></tr></thead><tbody>${rows}</tbody></table>`;
+    <p class="hold-meta">${buys.length} 笔 · 投入 ${yuanText(last.cost, false)} 元 · 剩余 ${last.shares.toFixed(2)} 份 · 最新净值 ${last.date}${ann ? ` · 持有 ${ann.avgDays} 天` : ""}</p>
+    ${demo ? '<p class="hold-note">还没有银行净值，收益按演示净值估算。</p>' : ""}
+    <div class="hold-actions">
+      <button type="button" data-fold-btn="lots">明细 ${buys.length}</button>
+      <button type="button" data-fold-btn="days">每日收益</button>
+      <button type="button" data-fold-btn="add">再记一笔</button>
+    </div>
+    <div class="hold-fold" data-fold="lots">${lotRows || '<p class="hold-empty">没有可改的购入。</p>'}</div>
+    <div class="hold-fold" data-fold="days"><div class="hold-days-wrap"><table class="hold-days"><thead><tr><th>日期</th><th>净值</th><th>当日收益</th><th>累计收益</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    <div class="hold-fold" data-fold="add"><div class="hold-inline">
+      <label>购入日期<input type="date" data-new-date="${safe}"></label>
+      <label>金额（元）<input inputmode="decimal" placeholder="10000" data-new-amt="${safe}"></label>
+      <button type="button" class="hold-mini" data-save-new="${safe}">记入</button>
+    </div></div>
+    </div>`;
   }
   async function seriesDaily(code) {
     await ensureProductSeries(code);
@@ -2507,6 +2568,86 @@ window.CANDIDATES = [];
     const navNote = hit.date === date ? "" : `，净值取 ${hit.date}`;
     return `已记入 ${yuanText(amount, false)} 元${navNote}，份额 ${shares.toFixed(2)}`;
   }
+  function todayISO() {
+    const d = new Date();
+    const p = n => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+  function parseHoldDate(v) {
+    const date = String(v || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("购入日期不正确");
+    return date;
+  }
+  function parseHoldAmount(v) {
+    const n = Number(String(v == null ? "" : v).replace(/,/g, ""));
+    if (!(n > 0)) throw new Error("购入金额要大于 0");
+    return n;
+  }
+  async function readHoldings() {
+    const hs = await fetch("/api/holding-store");
+    if (!hs.ok) throw new Error("持仓接口不可用");
+    const sd = await hs.json().catch(() => ({}));
+    return { sd, list: Array.isArray(sd.holdings) ? sd.holdings.slice() : [] };
+  }
+  function matchHolding(x, code) {
+    const info = HELD_INFO && HELD_INFO[code];
+    if (String(x.productCode || "").toUpperCase() === code) return true;
+    if (String(x.productId || "").toUpperCase() === code) return true;
+    if (info && info.productId && String(x.productId) === String(info.productId)) return true;
+    return false;
+  }
+  async function writeHoldings(sd, list) {
+    const wr = await fetch("/api/holding-store", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ version: sd.version || 1, holdings: list }),
+    });
+    const wj = await wr.json().catch(() => null);
+    if (!wj || wj.ok === false) throw new Error("保存失败");
+  }
+  async function pricedBuy(code, date, amount) {
+    const daily = await seriesDaily(code);
+    const hit = resolveBuyNav(daily, date);
+    if (!hit) throw new Error("这个日期前后没有净值，算不出份额");
+    return {
+      type: "buy", date, tradeDate: date, confirmDate: hit.date,
+      nav: hit.nav, confirmNav: hit.nav, shares: amount / hit.nav, amount,
+      navNote: hit.date === date ? "" : `，净值取 ${hit.date}`,
+    };
+  }
+  async function updateHoldingLot(code, idx, date, amount) {
+    code = String(code || "").trim().toUpperCase();
+    idx = Number(idx);
+    date = parseHoldDate(date);
+    amount = parseHoldAmount(amount);
+    const trade = await pricedBuy(code, date, amount);
+    const navNote = trade.navNote;
+    delete trade.navNote;
+    const { sd, list } = await readHoldings();
+    const h = list.find(x => matchHolding(x, code));
+    if (!h || !Array.isArray(h.trades) || !h.trades[idx]) throw new Error("找不到这笔购入");
+    const prev = h.trades[idx];
+    if (prev.type && prev.type !== "buy") throw new Error("这笔不是购入，不能改");
+    h.productCode = h.productCode || code;
+    h.trades[idx] = Object.assign({}, prev, trade);
+    h.updatedAt = Date.now();
+    await writeHoldings(sd, list);
+    await refreshHeldViews(code);
+    return `已改为 ${yuanText(amount, false)} 元${navNote}`;
+  }
+  async function deleteHoldingLot(code, idx) {
+    code = String(code || "").trim().toUpperCase();
+    idx = Number(idx);
+    const { sd, list } = await readHoldings();
+    const h = list.find(x => matchHolding(x, code));
+    if (!h || !Array.isArray(h.trades) || !h.trades[idx]) throw new Error("找不到这笔购入");
+    h.trades.splice(idx, 1);
+    const still = h.trades.some(t => (!t.type || t.type === "buy") && Number(t.shares) > 0);
+    const next = still ? list : list.filter(x => x !== h);
+    if (still) h.updatedAt = Date.now();
+    await writeHoldings(sd, next);
+    await refreshHeldViews(code);
+  }
   async function removeHolding(code) {
     code = String(code || "").trim().toUpperCase();
     const info = HELD_INFO && HELD_INFO[code];
@@ -2533,14 +2674,14 @@ window.CANDIDATES = [];
     await loadHeldCodes();
     const info = HELD_INFO && HELD_INFO[code];
     if (!info) {
-      el.innerHTML = '<p class="hold-empty">填写购入日期和金额，按当天净值换算份额，自动计算每日收益和持仓年化。</p>';
+      el.innerHTML = '<p class="hold-empty">还没有购入记录。点「记一笔」填写日期和金额。</p>';
       return;
     }
     const daily = await seriesDaily(code);
     const snap = holdingMoney(info.trades, daily);
     const real = window.MULTI_REAL && window.MULTI_REAL[code];
     const demo = !(real && Array.isArray(real.series) && real.series.length);
-    el.innerHTML = holdStatsHtml(snap, demo);
+    el.innerHTML = holdStatsHtml(snap, demo, code);
   }
   function closeHold() {
     const m = $("#holdMask");
@@ -2553,10 +2694,11 @@ window.CANDIDATES = [];
     await loadHeldCodes(true);
     const codes = HELD_INFO ? Object.keys(HELD_INFO) : [];
     if (!codes.length) {
-      box.innerHTML = '<p class="card hold-empty">还没有持仓。上面填产品、购入日期和金额即可。</p>';
+      box.innerHTML = '<p class="card hold-empty">还没有持仓。点右上角「记一笔」。</p>';
       return;
     }
     const html = [];
+    let sumValue = 0, sumPnl = 0, sumDay = 0, n = 0;
     for (const code of codes) {
       const daily = await seriesDaily(code);
       const info = HELD_INFO[code];
@@ -2564,13 +2706,22 @@ window.CANDIDATES = [];
       const real = window.MULTI_REAL && window.MULTI_REAL[code];
       const demo = !(real && Array.isArray(real.series) && real.series.length);
       const name = productNameOf(code);
+      if (snap && snap.last) {
+        sumValue += snap.last.value;
+        sumPnl += snap.last.pnl;
+        sumDay += snap.last.dayPnl;
+        n += 1;
+      }
       html.push(`<article class="card hold-card">
         <div class="hold-card-top">
-          <div><b data-open="${code}">${escHtml(name)}</b><em>${escHtml(code)}</em></div>
-          <button type="button" class="hold-del" data-del="${code}">删除</button>
+          <div><b data-open="${escHtml(code)}">${escHtml(name)}</b><em>${escHtml(code)}</em></div>
+          <button type="button" class="hold-del" data-del="${escHtml(code)}">删除</button>
         </div>
-        ${holdStatsHtml(snap, demo)}
+        ${holdStatsHtml(snap, demo, code)}
       </article>`);
+    }
+    if (n) {
+      html.unshift(`<div class="hold-sum"><span>${n} 只</span><span>市值 <b>${yuanText(sumValue, false)}</b></span><span>累计 ${yuanHtml(sumPnl)}</span><span>当日 ${yuanHtml(sumDay)}</span></div>`);
     }
     box.innerHTML = html.join("");
   }
@@ -2578,12 +2729,6 @@ window.CANDIDATES = [];
     const m = $("#holdMask");
     if (!m) return;
     m.classList.remove("hidden");
-    const date = $("#holdDate");
-    if (date && !date.value) {
-      const d = new Date();
-      const p = n => String(n).padStart(2, "0");
-      date.value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-    }
     await renderHoldings();
   }
   window.openHoldings = openHoldings;
@@ -5751,6 +5896,9 @@ window.CANDIDATES = [];
   $("#btnHold").addEventListener("click", () => {
     const card = $("#holdCard");
     if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+    const form = $("#dHoldForm");
+    if (form) form.classList.remove("hidden");
+    if ($("#dHoldDate") && !$("#dHoldDate").value) $("#dHoldDate").value = todayISO();
     const inp = $("#dHoldAmt");
     if (inp) inp.focus();
   });
@@ -5760,6 +5908,7 @@ window.CANDIDATES = [];
     try {
       const msg = await saveHoldingBuy(code, $("#dHoldDate").value, $("#dHoldAmt").value);
       $("#dHoldAmt").value = "";
+      $("#dHoldForm").classList.add("hidden");
       toast(msg);
     } catch (e) {
       toast(e && e.message ? e.message : "记入失败");
@@ -5999,6 +6148,69 @@ window.CANDIDATES = [];
   /* --- 持仓页 --- */
   $("#btnCloseHold").addEventListener("click", closeHold);
   $("#holdMask").addEventListener("click", e => { if (e.target === $("#holdMask")) closeHold(); });
+  $("#btnAddHold").addEventListener("click", () => {
+    const form = $("#holdForm");
+    form.classList.toggle("hidden");
+    const open = !form.classList.contains("hidden");
+    $("#btnAddHold").classList.toggle("on", open);
+    if (open) {
+      if (!$("#holdDate").value) $("#holdDate").value = todayISO();
+      $("#holdQ").focus();
+    }
+  });
+  $("#btnToggleHoldForm").addEventListener("click", () => {
+    const form = $("#dHoldForm");
+    form.classList.toggle("hidden");
+    if (!form.classList.contains("hidden") && !$("#dHoldDate").value) $("#dHoldDate").value = todayISO();
+  });
+  async function onHoldAction(e) {
+    const foldBtn = e.target.closest("[data-fold-btn]");
+    if (foldBtn) {
+      const root = foldBtn.closest("[data-hold-root]");
+      const fold = root && root.querySelector(`[data-fold="${foldBtn.dataset.foldBtn}"]`);
+      if (!fold) return;
+      const open = fold.classList.toggle("open");
+      foldBtn.classList.toggle("on", open);
+      if (open && foldBtn.dataset.foldBtn === "add") {
+        const date = fold.querySelector("[data-new-date]");
+        if (date && !date.value) date.value = todayISO();
+      }
+      return;
+    }
+    const saveLot = e.target.closest("[data-save-lot]");
+    if (saveLot) {
+      const row = saveLot.closest(".hold-lot");
+      try {
+        toast(await updateHoldingLot(saveLot.dataset.saveLot, saveLot.dataset.idx, row.querySelector("[data-lot-date]").value, row.querySelector("[data-lot-amt]").value));
+      } catch (err) { toast(err && err.message ? err.message : "保存失败"); }
+      return;
+    }
+    const delLot = e.target.closest("[data-del-lot]");
+    if (delLot) {
+      if (!confirm("删除这笔购入？")) return;
+      try { await deleteHoldingLot(delLot.dataset.delLot, delLot.dataset.idx); toast("已删除这笔购入"); }
+      catch (err) { toast(err && err.message ? err.message : "删除失败"); }
+      return;
+    }
+    const saveNew = e.target.closest("[data-save-new]");
+    if (saveNew) {
+      const fold = saveNew.closest("[data-fold]");
+      try {
+        toast(await saveHoldingBuy(saveNew.dataset.saveNew, fold.querySelector("[data-new-date]").value, fold.querySelector("[data-new-amt]").value));
+      } catch (err) { toast(err && err.message ? err.message : "记入失败"); }
+      return;
+    }
+    const del = e.target.closest("[data-del]");
+    if (del) {
+      const code = del.dataset.del;
+      if (!confirm(`删除「${productNameOf(code)}」的持仓？已记录的购入会一并去掉。`)) return;
+      try { await removeHolding(code); toast("已删除持仓"); }
+      catch (err) { toast(err && err.message ? err.message : "删除失败"); }
+      return;
+    }
+    const open = e.target.closest("[data-open]");
+    if (open) { closeHold(); openDrawer(open.dataset.open); }
+  }
   $("#holdQ").addEventListener("input", () => {
     holdPick = "";
     const box = $("#holdSuggest");
@@ -6027,25 +6239,18 @@ window.CANDIDATES = [];
     try {
       const msg = await saveHoldingBuy(code, $("#holdDate").value, $("#holdAmt").value);
       $("#holdAmt").value = "";
+      $("#holdQ").value = "";
+      holdPick = "";
       $("#holdSuggest").classList.add("hidden");
+      $("#holdForm").classList.add("hidden");
+      $("#btnAddHold").classList.remove("on");
       toast(msg);
     } catch (err) {
       toast(err && err.message ? err.message : "记入失败");
     }
   });
-  $("#holdList").addEventListener("click", async (e) => {
-    const del = e.target.closest("[data-del]");
-    if (del) {
-      const code = del.dataset.del;
-      const name = productNameOf(code);
-      if (!confirm(`删除「${name}」的持仓？已记录的购入会一并去掉。`)) return;
-      try { await removeHolding(code); toast("已删除持仓"); }
-      catch (err) { toast(err && err.message ? err.message : "删除失败"); }
-      return;
-    }
-    const open = e.target.closest("[data-open]");
-    if (open) { closeHold(); openDrawer(open.dataset.open); }
-  });
+  $("#holdList").addEventListener("click", onHoldAction);
+  $("#holdCard").addEventListener("click", onHoldAction);
   /* --- 产品管理页顶栏 小人：打开数据源状态（与主页右上角一致） --- */
   $("#mgTopSettings").addEventListener("click", openSettings);
 
