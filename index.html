@@ -2319,16 +2319,30 @@ window.CANDIDATES = [];
         if (!c) return;
         codes.add(c);
         // 持有年化率：买入与赎回/卖出都要进纯函数。确认日优先，缺确认日才回落交易日。
-        const trades = (x.trades || []).map((t, i) => ({
-          idx: i,
-          type: t.type,
-          date: t.confirmDate || t.tradeDate || t.date || "",
-          userDate: t.tradeDate || t.date || t.confirmDate || "",
-          nav: (t.confirmNav != null && Number(t.confirmNav) > 0) ? Number(t.confirmNav)
-            : (t.nav != null && Number(t.nav) > 0) ? Number(t.nav) : null,
-          shares: Number(t.shares),
-          amount: Number(t.amount) > 0 ? Number(t.amount) : null,
-        })).filter(t => t.date && t.shares > 0);
+        const trades = (x.trades || []).map((t, i) => {
+          const userDate = String(t.tradeDate || t.date || t.confirmDate || "").slice(0, 10);
+          const confirmDate = String(t.confirmDate || "").slice(0, 10);
+          const pending = userDate > todayISO();
+          const navOk = !pending && confirmDate && confirmDate >= userDate && confirmDate <= todayISO();
+          const nav = navOk
+            ? ((t.confirmNav != null && Number(t.confirmNav) > 0) ? Number(t.confirmNav)
+              : (t.nav != null && Number(t.nav) > 0) ? Number(t.nav) : null)
+            : null;
+          return {
+            idx: i,
+            type: t.type,
+            date: navOk ? confirmDate : userDate,
+            userDate,
+            nav,
+            shares: navOk ? Number(t.shares) : 0,
+            amount: Number(t.amount) > 0 ? Number(t.amount) : null,
+            pending,
+          };
+        }).filter(t => {
+          if (!(t.userDate || t.date)) return false;
+          if (t.type === "sell" || t.type === "redeem") return t.shares > 0;
+          return t.pending || t.shares > 0 || Number(t.amount) > 0;
+        });
         if (!trades.some(t => t.type === "buy" || !t.type)) return;
         info[c] = { trades, productId: String(x.productId || ""), productName: x.productName || "", productCode: c };
       });
@@ -2352,7 +2366,9 @@ window.CANDIDATES = [];
     const trades = info && (info.trades || info.buys);
     if (!trades || !trades.length) return null;
     const daily = (Engine && Engine.dailyOf) ? Engine.dailyOf(code) : [];
-    return computeHeldAnn ? computeHeldAnn(trades, daily) : null;
+    const active = settleTrades(trades, daily);
+    if (!active.length) return null;
+    return computeHeldAnn ? computeHeldAnn(active, daily) : null;
   }
 
   function escHtml(s) {
@@ -2376,8 +2392,33 @@ window.CANDIDATES = [];
       .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
   }
   function resolveBuyNav(daily, date) {
+    if (!date || date > todayISO()) return null;
     const pts = valuedPoints(daily);
-    return pts.find(p => p.date >= date) || pts.filter(p => p.date <= date).pop() || null;
+    return pts.find(p => p.date >= date && p.date <= todayISO()) || null;
+  }
+  function settleTrades(trades, daily) {
+    const out = [];
+    (trades || []).forEach(t => {
+      if (!t) return;
+      if (t.type === "sell" || t.type === "redeem") {
+        if (Number(t.shares) > 0 && t.date && t.date <= todayISO()) out.push(t);
+        return;
+      }
+      if (t.type && t.type !== "buy") return;
+      const userDate = String(t.userDate || t.date || "").slice(0, 10);
+      if (!userDate || userDate > todayISO()) return;
+      const hit = resolveBuyNav(daily, userDate);
+      if (hit) {
+        const amount = Number(t.amount) > 0 ? Number(t.amount)
+          : (Number(t.nav) > 0 && Number(t.shares) > 0 ? Number(t.shares) * Number(t.nav) : null);
+        const shares = amount > 0 ? amount / hit.nav : Number(t.shares);
+        if (shares > 0) out.push(Object.assign({}, t, { date: hit.date, userDate, nav: hit.nav, shares, amount, pending: false }));
+        return;
+      }
+      const confirm = String(t.date || "").slice(0, 10);
+      if (Number(t.shares) > 0 && Number(t.nav) > 0 && confirm >= userDate && confirm <= todayISO()) out.push(t);
+    });
+    return out;
   }
   function fifoLots(trades, asOf) {
     const events = (trades || [])
@@ -2408,14 +2449,19 @@ window.CANDIDATES = [];
     return lots;
   }
   function holdingMoney(trades, daily) {
-    const ann = (computeHeldAnn && trades && trades.length) ? computeHeldAnn(trades, daily) : null;
+    const today = todayISO();
+    const buys = (trades || []).filter(t => !t.type || t.type === "buy");
+    const pending = buys.filter(t => String(t.userDate || t.date || "").slice(0, 10) > today);
+    const active = settleTrades(trades, daily);
+    const ann = (computeHeldAnn && active.length) ? computeHeldAnn(active, daily) : null;
     const pts = valuedPoints(daily);
     const days = [];
     let prevNav = null, prevDate = null;
     pts.forEach(p => {
-      const lotsNow = fifoLots(trades, p.date);
+      if (p.date > today) return;
+      const lotsNow = fifoLots(active, p.date);
       const shares = lotsNow.reduce((s, l) => s + l.shares, 0);
-      const prevLots = prevDate ? fifoLots(trades, prevDate) : [];
+      const prevLots = prevDate ? fifoLots(active, prevDate) : [];
       const prevShares = prevLots.reduce((s, l) => s + l.shares, 0);
       if (shares <= 1e-8 && prevShares <= 1e-8) { prevNav = p.nav; prevDate = p.date; return; }
       const cost = lotsNow.reduce((s, l) => s + l.cost, 0);
@@ -2427,8 +2473,13 @@ window.CANDIDATES = [];
       prevNav = p.nav;
       prevDate = p.date;
     });
-    const buys = (trades || []).filter(t => !t.type || t.type === "buy");
-    return { ann, last: days.length ? days[days.length - 1] : null, recent: days.slice(-30).reverse(), buys };
+    const settledByIdx = new Map();
+    active.forEach(t => { if (t.idx != null) settledByIdx.set(t.idx, t); });
+    const shownBuys = buys.map(b => {
+      const s = settledByIdx.get(b.idx);
+      return s ? Object.assign({}, b, { date: s.date, nav: s.nav, shares: s.shares, amount: s.amount, pending: false }) : b;
+    });
+    return { ann, last: days.length ? days[days.length - 1] : null, recent: days.slice(-30).reverse(), buys: shownBuys, pending };
   }
   function lotAmount(b) {
     if (Number(b.amount) > 0) return Number(b.amount);
@@ -2436,22 +2487,24 @@ window.CANDIDATES = [];
     return null;
   }
   function holdStatsHtml(snap, demo, code) {
-    if (!snap || !snap.last) {
+    const buys = (snap && snap.buys) || [];
+    const pending = (snap && snap.pending) || [];
+    if (!snap || (!snap.last && !buys.length)) {
       return '<p class="hold-empty">已记录购入，但这只产品还没有可用于计算的净值。</p>';
     }
     const last = snap.last;
     const ann = snap.ann;
-    const buys = snap.buys || [];
     const safe = escHtml(code || "");
     const lotRows = buys.map(b => {
       const amt = lotAmount(b);
       const shown = String(b.userDate || b.date).slice(0, 10);
-      const nav = Number(b.nav) > 0 ? Number(b.nav).toFixed(4) : "--";
-      const confirm = b.date && shown && b.date !== shown ? `确认 ${b.date}` : "";
+      const waiting = shown > todayISO();
+      const nav = waiting ? "未到购入日" : (Number(b.nav) > 0 ? Number(b.nav).toFixed(4) : "--");
+      const confirm = !waiting && b.date && shown && b.date !== shown ? `确认 ${b.date}` : "";
       return `<div class="hold-lot">
         <input type="date" value="${shown}" data-lot-date="${safe}" data-idx="${b.idx}">
         <input inputmode="decimal" value="${amt == null ? "" : amt.toFixed(2)}" data-lot-amt="${safe}" data-idx="${b.idx}">
-        <span class="hold-lot-nav">净值 ${nav}${confirm ? " · " + confirm : ""}</span>
+        <span class="hold-lot-nav">${waiting ? nav : "净值 " + nav}${confirm ? " · " + confirm : ""}</span>
         <button type="button" class="hold-mini" data-save-lot="${safe}" data-idx="${b.idx}">保存</button>
         <button type="button" class="hold-del" data-del-lot="${safe}" data-idx="${b.idx}">删除</button>
       </div>`;
@@ -2461,12 +2514,14 @@ window.CANDIDATES = [];
     </tr>`).join("");
     return `<div data-hold-root>
     <div class="hold-metrics">
-      <div><i>当日收益</i><b>${yuanHtml(last.dayPnl)}</b></div>
-      <div><i>累计收益</i><b>${yuanHtml(last.pnl)}</b></div>
+      <div><i>当日收益</i><b>${last ? yuanHtml(last.dayPnl) : '<span class="val-zero">--</span>'}</b></div>
+      <div><i>累计收益</i><b>${last ? yuanHtml(last.pnl) : '<span class="val-zero">--</span>'}</b></div>
       <div><i>持仓年化</i><b>${ann ? fmt.pct(ann.ann) : '<span class="val-zero">--</span>'}</b></div>
-      <div><i>当前市值</i><b>${yuanText(last.value, false)}</b></div>
+      <div><i>当前市值</i><b>${last ? yuanText(last.value, false) : "--"}</b></div>
     </div>
-    <p class="hold-meta">${buys.length} 笔 · 投入 ${yuanText(last.cost, false)} 元 · 剩余 ${last.shares.toFixed(2)} 份 · 最新净值 ${last.date}${ann ? ` · 持有 ${ann.avgDays} 天` : ""}</p>
+    <p class="hold-meta">${last
+      ? `${buys.length - pending.length} 笔计息 · 投入 ${yuanText(last.cost, false)} 元 · 剩余 ${last.shares.toFixed(2)} 份 · 最新净值 ${last.date}${ann ? ` · 持有 ${ann.avgDays} 天` : ""}`
+      : (pending.length ? `${pending.length} 笔未到购入日，到日期后再计算收益` : "购入已记下，等对应净值后再计算收益")}${pending.length && last ? ` · 另有 ${pending.length} 笔未到购入日` : ""}</p>
     ${demo ? '<p class="hold-note">还没有银行净值，收益按演示净值估算。</p>' : ""}
     <div class="hold-actions">
       <button type="button" data-fold-btn="lots">明细 ${buys.length}</button>
@@ -2515,9 +2570,11 @@ window.CANDIDATES = [];
       const heldNote = $("#dHeldNote");
       if (heldEl) heldEl.innerHTML = held ? fmt.pct(held.ann) : '<span class="val-zero">--</span>';
       if (heldNote) {
+        const info = HELD_INFO && HELD_INFO[code];
+        const waiting = info && (info.trades || []).some(t => (!t.type || t.type === "buy") && (t.pending || !(Number(t.shares) > 0)));
         heldNote.textContent = held
           ? `从最早买入确认日 ${held.startDate} 起 · 剩余 ${held.shares} 份 · 加权 ${held.avgDays} 天`
-          : "从最早买入确认日起；非持仓或无法计算时为 --";
+          : (waiting ? "未到购入日或还没有对应净值，暂不计收益" : "从最早买入确认日起；非持仓或无法计算时为 --");
       }
       updateHoldPill(code);
       await renderDrawerHold(code);
@@ -2533,10 +2590,10 @@ window.CANDIDATES = [];
     if (!(amount > 0)) throw new Error("购入金额要大于 0");
     const cat = (Engine.catalogueItems ? Engine.catalogueItems() : []).find(it => String(it.code || "").toUpperCase() === code);
     if (!cat && !(Engine.product(code))) throw new Error("产品库里没有这只产品");
-    const daily = await seriesDaily(code);
-    const hit = resolveBuyNav(daily, date);
-    if (!hit) throw new Error("这个日期前后没有净值，算不出份额");
-    const shares = amount / hit.nav;
+    const trade = await pricedBuy(code, date, amount);
+    const navNote = trade.navNote || "";
+    const shares = Number(trade.shares);
+    delete trade.navNote;
     const hs = await fetch("/api/holding-store");
     if (!hs.ok) throw new Error("持仓接口不可用");
     const sd = await hs.json().catch(() => ({}));
@@ -2550,10 +2607,6 @@ window.CANDIDATES = [];
     } catch (e) {}
     let h = list.find(x => String(x.productCode || "").toUpperCase() === code || String(x.productId || "").toUpperCase() === code || (pid && String(x.productId) === pid));
     const now = Date.now();
-    const trade = {
-      type: "buy", date, tradeDate: date, confirmDate: hit.date,
-      nav: hit.nav, confirmNav: hit.nav, shares, amount,
-    };
     if (!h) {
       h = {
         holdingId: "holding_" + code + "_" + now,
@@ -2581,8 +2634,9 @@ window.CANDIDATES = [];
     const wj = await wr.json().catch(() => null);
     if (!wj || wj.ok === false) throw new Error("保存失败");
     await refreshHeldViews(code);
-    const navNote = hit.date === date ? "" : `，净值取 ${hit.date}`;
-    return `已记入 ${yuanText(amount, false)} 元${navNote}，份额 ${shares.toFixed(2)}`;
+    return shares > 0
+      ? `已记入 ${yuanText(amount, false)} 元${navNote}，份额 ${shares.toFixed(2)}`
+      : `已记入 ${yuanText(amount, false)} 元${navNote}`;
   }
   function todayISO() {
     const d = new Date();
@@ -2622,13 +2676,21 @@ window.CANDIDATES = [];
     if (!wj || wj.ok === false) throw new Error("保存失败");
   }
   async function pricedBuy(code, date, amount) {
-    const daily = await seriesDaily(code);
-    const hit = resolveBuyNav(daily, date);
-    if (!hit) throw new Error("这个日期前后没有净值，算不出份额");
+    if (date <= todayISO()) {
+      const daily = await seriesDaily(code);
+      const hit = resolveBuyNav(daily, date);
+      if (hit) {
+        return {
+          type: "buy", date, tradeDate: date, confirmDate: hit.date,
+          nav: hit.nav, confirmNav: hit.nav, shares: amount / hit.nav, amount,
+          navNote: hit.date === date ? "" : `，净值取 ${hit.date}`,
+        };
+      }
+    }
     return {
-      type: "buy", date, tradeDate: date, confirmDate: hit.date,
-      nav: hit.nav, confirmNav: hit.nav, shares: amount / hit.nav, amount,
-      navNote: hit.date === date ? "" : `，净值取 ${hit.date}`,
+      type: "buy", date, tradeDate: date, confirmDate: "",
+      nav: null, confirmNav: null, shares: null, amount,
+      navNote: date > todayISO() ? `，${date} 起再计算收益` : "，等净值公布后再计算收益",
     };
   }
   async function updateHoldingLot(code, idx, date, amount) {
@@ -2658,7 +2720,12 @@ window.CANDIDATES = [];
     const h = list.find(x => matchHolding(x, code));
     if (!h || !Array.isArray(h.trades) || !h.trades[idx]) throw new Error("找不到这笔购入");
     h.trades.splice(idx, 1);
-    const still = h.trades.some(t => (!t.type || t.type === "buy") && Number(t.shares) > 0);
+    const still = h.trades.some(t => {
+      if (t.type && t.type !== "buy") return false;
+      if (Number(t.shares) > 0) return true;
+      const userDate = String(t.tradeDate || t.date || "").slice(0, 10);
+      return Number(t.amount) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(userDate);
+    });
     const next = still ? list : list.filter(x => x !== h);
     if (still) h.updatedAt = Date.now();
     await writeHoldings(sd, next);
@@ -2739,12 +2806,14 @@ window.CANDIDATES = [];
     });
     const ordered = [...groups.values()].sort((a, b) => b.day - a.day || a.name.localeCompare(b.name, "zh"));
     const html = [];
-    if (n) {
-      html.push(`<div class="hold-sum"><span>${n} 只</span><span>市值 <b>${yuanText(sumValue, false)}</b></span><span>累计 ${yuanHtml(sumPnl)}</span><span>当日 ${yuanHtml(sumDay)}</span></div>`);
+    if (items.length) {
+      const waiting = items.length - n;
+      html.push(`<div class="hold-sum"><span>${items.length} 只</span><span>市值 <b>${yuanText(sumValue, false)}</b></span><span>累计 ${yuanHtml(sumPnl)}</span><span>当日 ${yuanHtml(sumDay)}</span>${waiting ? `<span>${waiting} 只未起算</span>` : ""}</div>`);
     }
     ordered.forEach(g => {
       g.items.sort((a, b) => (b.dayPnl == null ? -Infinity : b.dayPnl) - (a.dayPnl == null ? -Infinity : a.dayPnl));
-      html.push(`<div class="hold-bank"><b>${escHtml(g.name)}</b><span>${g.items.length} 只 · 当日 ${yuanHtml(g.day)}</span></div>`);
+      const dayLabel = g.items.some(it => it.dayPnl != null) ? `当日 ${yuanHtml(g.day)}` : "未起算";
+      html.push(`<div class="hold-bank"><b>${escHtml(g.name)}</b><span>${g.items.length} 只 · ${dayLabel}</span></div>`);
       g.items.forEach(it => {
         html.push(`<article class="card hold-card">
         <div class="hold-card-top">
