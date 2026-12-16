@@ -472,6 +472,11 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
   margin-bottom: 10px; padding: 0 2px; color: #5c5870; font-size: calc(12.5px * var(--fs));
 }
 .hold-sum b { color: #222; font-variant-numeric: tabular-nums; }
+.hold-bank {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin: 12px 2px 6px; color: #3a3558; font-size: calc(13px * var(--fs)); font-weight: 700;
+}
+.hold-bank span { font-weight: 600; color: #6a5fd0; font-variant-numeric: tabular-nums; }
 .hold-card.card { padding: 12px; }
 .hold-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .hold-card-top b { font-size: calc(15px * var(--fs)); color: #222; cursor: pointer; }
@@ -2482,10 +2487,21 @@ window.CANDIDATES = [];
     const daily = (Engine && Engine.dailyOf) ? Engine.dailyOf(code) : [];
     return daily && daily.length ? daily : [];
   }
+  function catalogueOf(code) {
+    return (Engine.catalogueItems ? Engine.catalogueItems() : []).find(it => String(it.code || "").toUpperCase() === code) || null;
+  }
   function productNameOf(code) {
-    const cat = (Engine.catalogueItems ? Engine.catalogueItems() : []).find(it => String(it.code || "").toUpperCase() === code);
+    const cat = catalogueOf(code);
     const row = Engine.product(code);
     return (row && row.row && row.row.name) || (cat && cat.name) || (HELD_INFO && HELD_INFO[code] && HELD_INFO[code].productName) || code;
+  }
+  function productBankOf(code) {
+    const cat = catalogueOf(code);
+    const row = Engine.product(code);
+    const key = (cat && cat.bank) || (row && row.row && row.row.bank) || "";
+    const bank = Engine.BANKS && Engine.BANKS[key];
+    const name = (bank && (bank.short || bank.name)) || (row && row.row && row.row.bankName) || "未分类";
+    return { key: key || name, name };
   }
   async function refreshHeldViews(code) {
     HELD_CODES = null;
@@ -2697,7 +2713,7 @@ window.CANDIDATES = [];
       box.innerHTML = '<p class="card hold-empty">还没有持仓。点右上角「记一笔」。</p>';
       return;
     }
-    const html = [];
+    const items = [];
     let sumValue = 0, sumPnl = 0, sumDay = 0, n = 0;
     for (const code of codes) {
       const daily = await seriesDaily(code);
@@ -2705,24 +2721,40 @@ window.CANDIDATES = [];
       const snap = holdingMoney(info.trades, daily);
       const real = window.MULTI_REAL && window.MULTI_REAL[code];
       const demo = !(real && Array.isArray(real.series) && real.series.length);
-      const name = productNameOf(code);
+      const dayPnl = snap && snap.last && isFinite(snap.last.dayPnl) ? snap.last.dayPnl : null;
       if (snap && snap.last) {
         sumValue += snap.last.value;
         sumPnl += snap.last.pnl;
         sumDay += snap.last.dayPnl;
         n += 1;
       }
-      html.push(`<article class="card hold-card">
-        <div class="hold-card-top">
-          <div><b data-open="${escHtml(code)}">${escHtml(name)}</b><em>${escHtml(code)}</em></div>
-          <button type="button" class="hold-del" data-del="${escHtml(code)}">删除</button>
-        </div>
-        ${holdStatsHtml(snap, demo, code)}
-      </article>`);
+      items.push({ code, name: productNameOf(code), snap, demo, bank: productBankOf(code), dayPnl });
     }
+    const groups = new Map();
+    items.forEach(it => {
+      const g = groups.get(it.bank.name) || { name: it.bank.name, items: [], day: 0 };
+      g.items.push(it);
+      if (it.dayPnl != null) g.day += it.dayPnl;
+      groups.set(it.bank.name, g);
+    });
+    const ordered = [...groups.values()].sort((a, b) => b.day - a.day || a.name.localeCompare(b.name, "zh"));
+    const html = [];
     if (n) {
-      html.unshift(`<div class="hold-sum"><span>${n} 只</span><span>市值 <b>${yuanText(sumValue, false)}</b></span><span>累计 ${yuanHtml(sumPnl)}</span><span>当日 ${yuanHtml(sumDay)}</span></div>`);
+      html.push(`<div class="hold-sum"><span>${n} 只</span><span>市值 <b>${yuanText(sumValue, false)}</b></span><span>累计 ${yuanHtml(sumPnl)}</span><span>当日 ${yuanHtml(sumDay)}</span></div>`);
     }
+    ordered.forEach(g => {
+      g.items.sort((a, b) => (b.dayPnl == null ? -Infinity : b.dayPnl) - (a.dayPnl == null ? -Infinity : a.dayPnl));
+      html.push(`<div class="hold-bank"><b>${escHtml(g.name)}</b><span>${g.items.length} 只 · 当日 ${yuanHtml(g.day)}</span></div>`);
+      g.items.forEach(it => {
+        html.push(`<article class="card hold-card">
+        <div class="hold-card-top">
+          <div><b data-open="${escHtml(it.code)}">${escHtml(it.name)}</b><em>${escHtml(it.code)}</em></div>
+          <button type="button" class="hold-del" data-del="${escHtml(it.code)}">删除</button>
+        </div>
+        ${holdStatsHtml(it.snap, it.demo, it.code)}
+      </article>`);
+      });
+    });
     box.innerHTML = html.join("");
   }
   async function openHoldings() {
