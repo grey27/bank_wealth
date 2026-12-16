@@ -295,27 +295,19 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
 .foot .foot-btns button.busy { opacity: .55; cursor: progress; }
 .rf-badge { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 4px; background: #e6f6ec; color: #1d8a4c; border: 1px solid #bfe7cd; font-size: calc(10px * var(--fs)); line-height: 16px; vertical-align: 1px; white-space: nowrap; }
 
-/* ---------- 详情抽屉（居中卡片） ---------- */
+/* ---------- 详情抽屉（全屏） ---------- */
 .drawer-mask {
   position: fixed; inset: 0; z-index: 100; background: rgba(40, 30, 90, .45);
-  display: flex; align-items: center; justify-content: center;
-  padding: 18px 12px;
+  display: flex; align-items: flex-end; justify-content: center;
 }
 .drawer {
-  width: min(860px, 100%); height: min(920px, 100%); max-height: calc(100vh - 36px);
-  overflow-y: auto; background: #f4f2fb; border-radius: 22px;
-  padding: 0 0 16px; box-shadow: 0 24px 60px rgba(30, 20, 70, .28);
+  width: 100%; max-width: 100%; height: 100%; max-height: 100vh; overflow-y: auto;
+  background: var(--hero-grad); padding: 0 10px 16px;
 }
-.drawer .card { margin-left: 12px; margin-right: 12px; }
 .drawer-head {
   display: flex; align-items: center; gap: 8px; color: #fff;
-  padding: 12px 12px 10px; position: sticky; top: 0; z-index: 5;
-  background: #6a5fd0; border-radius: 22px 22px 0 0; margin-bottom: 10px;
-}
-@media (max-width: 720px) {
-  .drawer-mask { padding: 0; align-items: stretch; }
-  .drawer { width: 100%; height: 100%; max-height: 100%; border-radius: 0; }
-  .drawer-head { border-radius: 0; }
+  padding: 12px 6px 10px; position: sticky; top: 0; z-index: 5;
+  background: linear-gradient(180deg, #6a5fd0 60%, rgba(106, 95, 208, 0));
 }
 .drawer-head h2 { flex: 1; text-align: center; font-size: calc(17px * var(--fs)); }
 .drawer-actions { display: flex; gap: 8px; }
@@ -423,7 +415,7 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
   background: #efe9ff; color: #6a5fd0; font-size: calc(11px * var(--fs)); font-weight: 600;
 }
 .chart { width: 100%; height: 240px; }
-.drawer-foot { color: #8a8796; font-size: calc(11.5px * var(--fs)); text-align: center; padding: 4px 12px 6px; }
+.drawer-foot { color: rgba(255, 255, 255, .8); font-size: calc(11.5px * var(--fs)); text-align: center; padding: 4px 0 6px; }
 
 /* ---------- 持仓 ---------- */
 .hold-mask {
@@ -731,8 +723,8 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
   /* 宽度富裕（平板 / 电脑）：产品名称一行排开。列不再限宽，长名称仍完整可见。 */
   .col-name, td.cell-name { max-width: none; }
   .name-link { width: auto; max-width: none; white-space: nowrap; word-break: normal; }
-  /* 详情在宽屏上是居中卡片，窄屏仍铺满 */
-  .drawer { border-radius: 22px; margin-bottom: 0; max-height: calc(100vh - 36px); height: min(920px, calc(100vh - 36px)); }
+  /* 详情抽屉在所有尺寸下满屏（顶部贴边、无底部留白） */
+  .drawer { border-radius: 0; margin-bottom: 0; max-height: 100vh; height: 100%; }
   .modal-lg { max-width: 560px; }
 
   /* —— 桌面端：一共 3 条滚动杆（1 横 + 2 纵），分工如下 ——
