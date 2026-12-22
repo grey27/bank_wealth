@@ -483,7 +483,6 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
   font-style: normal; font-size: calc(11px * var(--fs)); font-weight: 800; line-height: 1.45;
   color: #fff; background: #d93030; vertical-align: middle; letter-spacing: .02em;
 }
-.hold-stale.hold-stale-old { background: #b45309; }
 .hold-sum .hold-stale, .hold-bank .hold-stale, .hold-meta .hold-stale { margin-left: 4px; }
 .hold-metrics div.is-stale { background: #fff1f1; box-shadow: inset 0 0 0 1.5px #e35d5d; }
 .hold-metrics div.is-stale i { color: #b42318; font-weight: 700; }
@@ -491,7 +490,6 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
   margin-top: 8px; padding: 8px 10px; border-radius: 8px;
   background: #d93030; color: #fff; font-size: calc(13px * var(--fs)); font-weight: 800; line-height: 1.4;
 }
-.hold-stale-banner.hold-stale-old { background: #b45309; }
 .hold-meta { margin-top: 8px; color: #777; font-size: calc(12px * var(--fs)); line-height: 1.45; }
 .hold-actions { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
 .hold-actions button { color: #6a5fd0; font-size: calc(12.5px * var(--fs)); font-weight: 700; padding: 2px 0; }
@@ -2433,33 +2431,23 @@ window.CANDIDATES = [];
     }
     return ds;
   }
-  function navLagKind(date) {
+  function isStaleNav(date) {
     const ds = String(date || "").slice(0, 10);
-    if (!ds) return "";
-    const today = todayISO();
-    if (ds >= today) return "";
-    return ds === prevWorkdayISO(today) ? "prev" : "old";
+    if (!ds) return false;
+    return ds < prevWorkdayISO();
   }
-  function staleBadgeHtml(title, label, extraCls) {
-    const text = label || "非当日";
-    const cls = extraCls ? `hold-stale ${extraCls}` : "hold-stale";
-    return `<em class="${cls}"${title ? ` title="${escHtml(title)}"` : ""}>${text}</em>`;
+  function staleBadgeHtml(title) {
+    return `<em class="hold-stale"${title ? ` title="${escHtml(title)}"` : ""}>非当日</em>`;
   }
   function staleNavHtml(date) {
-    const kind = navLagKind(date);
-    if (!kind) return "";
+    if (!isStaleNav(date)) return "";
     const ds = String(date).slice(0, 10);
-    const prev = prevWorkdayISO();
-    if (kind === "prev") return staleBadgeHtml(`最新净值日 ${ds}，是前一工作日，不是今天 ${todayISO()}`);
-    return staleBadgeHtml(`最新净值日 ${ds}，早于前一工作日 ${prev}`, "滞后", "hold-stale-old");
+    return staleBadgeHtml(`最新净值日 ${ds}，不是前一工作日 ${prevWorkdayISO()}`);
   }
   function staleBannerHtml(date) {
-    const kind = navLagKind(date);
-    if (!kind) return "";
+    if (!isStaleNav(date)) return "";
     const ds = String(date).slice(0, 10);
-    const prev = prevWorkdayISO();
-    if (kind === "prev") return `<p class="hold-stale-banner">非当日：当日收益和当日年化是前一工作日 ${ds} 的数据</p>`;
-    return `<p class="hold-stale-banner hold-stale-old">滞后：最新净值 ${ds}，早于前一工作日 ${prev}</p>`;
+    return `<p class="hold-stale-banner">非当日：最新净值 ${ds}，不是前一工作日 ${prevWorkdayISO()}</p>`;
   }
   function resolveBuyNav(daily, date) {
     if (!date || date > todayISO()) return null;
@@ -2581,7 +2569,7 @@ window.CANDIDATES = [];
       </div>`;
     }).join("");
     const stale = last ? staleNavHtml(last.date) : "";
-    const staleCls = last && navLagKind(last.date) ? " is-stale" : "";
+    const staleCls = last && isStaleNav(last.date) ? " is-stale" : "";
     const rows = (snap.recent || []).map(d => `<tr>
       <td>${d.date}${d.date === (last && last.date) ? staleNavHtml(d.date) : ""}</td><td>${d.nav.toFixed(4)}</td><td>${d.d1 != null ? fmt.pct(d.d1) : "--"}</td><td>${yuanHtml(d.dayPnl)}</td><td>${yuanHtml(d.pnl)}</td>
     </tr>`).join("");
@@ -2856,7 +2844,7 @@ window.CANDIDATES = [];
       return;
     }
     const items = [];
-    let sumValue = 0, sumPnl = 0, sumDay = 0, n = 0, prevN = 0, oldN = 0;
+    let sumValue = 0, sumPnl = 0, sumDay = 0, n = 0, staleN = 0;
     for (const code of codes) {
       const daily = await seriesDaily(code);
       const info = HELD_INFO[code];
@@ -2865,39 +2853,34 @@ window.CANDIDATES = [];
       const demo = !(real && Array.isArray(real.series) && real.series.length);
       const dayPnl = snap && snap.last && isFinite(snap.last.dayPnl) ? snap.last.dayPnl : null;
       const navDate = snap && snap.last ? snap.last.date : "";
-      const lag = navDate ? navLagKind(navDate) : "";
+      const stale = !!(navDate && isStaleNav(navDate));
       if (snap && snap.last) {
         sumValue += snap.last.value;
         sumPnl += snap.last.pnl;
         sumDay += snap.last.dayPnl;
         n += 1;
-        if (lag === "prev") prevN += 1;
-        if (lag === "old") oldN += 1;
+        if (stale) staleN += 1;
       }
-      items.push({ code, name: productNameOf(code), snap, demo, bank: productBankOf(code), dayPnl, lag });
+      items.push({ code, name: productNameOf(code), snap, demo, bank: productBankOf(code), dayPnl, stale });
     }
     const groups = new Map();
     items.forEach(it => {
-      const g = groups.get(it.bank.name) || { name: it.bank.name, items: [], day: 0, prev: 0, old: 0 };
+      const g = groups.get(it.bank.name) || { name: it.bank.name, items: [], day: 0, stale: 0 };
       g.items.push(it);
       if (it.dayPnl != null) g.day += it.dayPnl;
-      if (it.lag === "prev") g.prev += 1;
-      if (it.lag === "old") g.old += 1;
+      if (it.stale) g.stale += 1;
       groups.set(it.bank.name, g);
     });
     const ordered = [...groups.values()].sort((a, b) => b.day - a.day || a.name.localeCompare(b.name, "zh"));
     const html = [];
     if (items.length) {
       const waiting = items.length - n;
-      const prevTip = prevN ? `<span>${prevN} 只是前一工作日净值${staleBadgeHtml(`${prevN} 只产品的最新净值是前一工作日`)}</span>` : "";
-      const oldTip = oldN ? `<span>${oldN} 只早于前一工作日${staleBadgeHtml(`${oldN} 只产品的最新净值早于前一工作日`, "滞后", "hold-stale-old")}</span>` : "";
-      html.push(`<div class="hold-sum"><span>${items.length} 只</span><span>市值 <b>${yuanText(sumValue, false)}</b></span><span>累计 ${yuanHtml(sumPnl)}</span><span>当日 ${yuanHtml(sumDay)}</span>${prevTip}${oldTip}${waiting ? `<span>${waiting} 只未起算</span>` : ""}</div>`);
+      const staleTip = staleN ? `<span>${staleN} 只不是前一工作日净值${staleBadgeHtml(`${staleN} 只产品的最新净值不是前一工作日`)}</span>` : "";
+      html.push(`<div class="hold-sum"><span>${items.length} 只</span><span>市值 <b>${yuanText(sumValue, false)}</b></span><span>累计 ${yuanHtml(sumPnl)}</span><span>当日 ${yuanHtml(sumDay)}</span>${staleTip}${waiting ? `<span>${waiting} 只未起算</span>` : ""}</div>`);
     }
     ordered.forEach(g => {
       g.items.sort((a, b) => (b.dayPnl == null ? -Infinity : b.dayPnl) - (a.dayPnl == null ? -Infinity : a.dayPnl));
-      const lagBadge = (g.prev ? staleBadgeHtml(`${g.prev} 只产品的最新净值是前一工作日`) : "")
-        + (g.old ? staleBadgeHtml(`${g.old} 只产品的最新净值早于前一工作日`, "滞后", "hold-stale-old") : "");
-      const dayLabel = g.items.some(it => it.dayPnl != null) ? `当日 ${yuanHtml(g.day)}${lagBadge}` : "未起算";
+      const dayLabel = g.items.some(it => it.dayPnl != null) ? `当日 ${yuanHtml(g.day)}${g.stale ? staleBadgeHtml(`${g.stale} 只产品的最新净值不是前一工作日`) : ""}` : "未起算";
       html.push(`<div class="hold-bank"><b>${escHtml(g.name)}</b><span>${g.items.length} 只 · ${dayLabel}</span></div>`);
       g.items.forEach(it => {
         html.push(`<article class="card hold-card">
