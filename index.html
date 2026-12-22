@@ -474,10 +474,16 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
 .hold-card-top b { font-size: calc(15px * var(--fs)); color: #222; cursor: pointer; }
 .hold-card-top em { display: block; font-style: normal; color: #8a8796; font-size: calc(12px * var(--fs)); margin-top: 2px; }
 .hold-del { color: #a35b00; font-size: calc(12px * var(--fs)); padding: 4px 2px; background: none; }
-.hold-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.hold-metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 8px; }
 .hold-metrics div { background: #f6f7fc; border-radius: 10px; padding: 7px 4px; text-align: center; }
 .hold-metrics i { display: block; font-style: normal; font-size: calc(11px * var(--fs)); color: #888; margin-bottom: 2px; }
 .hold-metrics b { font-size: calc(14px * var(--fs)); }
+.hold-stale {
+  display: inline-block; margin-left: 3px; padding: 0 4px; border-radius: 4px;
+  font-style: normal; font-size: calc(10px * var(--fs)); font-weight: 700; line-height: 1.4;
+  color: #c62828; background: #fdecec; vertical-align: middle;
+}
+.hold-sum .hold-stale, .hold-bank .hold-stale, .hold-meta .hold-stale { margin-left: 4px; }
 .hold-meta { margin-top: 8px; color: #777; font-size: calc(12px * var(--fs)); line-height: 1.45; }
 .hold-actions { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
 .hold-actions button { color: #6a5fd0; font-size: calc(12.5px * var(--fs)); font-weight: 700; padding: 2px 0; }
@@ -2380,8 +2386,33 @@ window.CANDIDATES = [];
   function valuedPoints(daily) {
     return (daily || [])
       .filter(p => p && p.date && Number(p.nav) > 0 && (p.v === 1 || p.v == null))
-      .map(p => ({ date: String(p.date).slice(0, 10), nav: Number(p.nav) }))
+      .map(p => ({ date: String(p.date).slice(0, 10), nav: Number(p.nav), d1: p.d1, wan: p.wan }))
       .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  }
+  function calendarGapDays(from, to) {
+    if (!from || !to) return 1;
+    return Math.max(1, Math.round((new Date(to + "T00:00:00Z") - new Date(from + "T00:00:00Z")) / 86400000));
+  }
+  function dayAnnOn(daily, date) {
+    const ds = String(date || "").slice(0, 10);
+    if (!ds) return null;
+    const pts = valuedPoints(daily);
+    const i = pts.findIndex(p => p.date === ds);
+    if (i < 0) return null;
+    const hit = pts[i];
+    if (hit.d1 != null && isFinite(Number(hit.d1))) return Math.round(Number(hit.d1) * 100) / 100;
+    if (hit.wan != null && isFinite(Number(hit.wan))) return Math.round(Number(hit.wan) * 365 / 100 * 100) / 100;
+    if (i <= 0 || !(pts[i - 1].nav > 0)) return null;
+    const gap = calendarGapDays(pts[i - 1].date, hit.date);
+    return Math.round((hit.nav / pts[i - 1].nav - 1) * 365 / gap * 100 * 100) / 100;
+  }
+  function staleBadgeHtml(title) {
+    return `<em class="hold-stale"${title ? ` title="${escHtml(title)}"` : ""}>非当日</em>`;
+  }
+  function staleNavHtml(date) {
+    const ds = String(date || "").slice(0, 10);
+    if (!ds || ds === todayISO()) return "";
+    return staleBadgeHtml(`最新净值日 ${ds}，不是今天 ${todayISO()}`);
   }
   function resolveBuyNav(daily, date) {
     if (!date || date > todayISO()) return null;
@@ -2461,6 +2492,7 @@ window.CANDIDATES = [];
       days.push({
         date: p.date, nav: p.nav, shares, cost,
         value: shares * p.nav, pnl: shares * p.nav - cost, dayPnl,
+        d1: dayAnnOn(daily, p.date),
       });
       prevNav = p.nav;
       prevDate = p.date;
@@ -2501,18 +2533,20 @@ window.CANDIDATES = [];
         <button type="button" class="hold-del" data-del-lot="${safe}" data-idx="${b.idx}">删除</button>
       </div>`;
     }).join("");
+    const stale = last ? staleNavHtml(last.date) : "";
     const rows = (snap.recent || []).map(d => `<tr>
-      <td>${d.date}</td><td>${d.nav.toFixed(4)}</td><td>${yuanHtml(d.dayPnl)}</td><td>${yuanHtml(d.pnl)}</td>
+      <td>${d.date}${d.date === (last && last.date) ? staleNavHtml(d.date) : ""}</td><td>${d.nav.toFixed(4)}</td><td>${d.d1 != null ? fmt.pct(d.d1) : "--"}</td><td>${yuanHtml(d.dayPnl)}</td><td>${yuanHtml(d.pnl)}</td>
     </tr>`).join("");
     return `<div data-hold-root>
     <div class="hold-metrics">
-      <div><i>当日收益</i><b>${last ? yuanHtml(last.dayPnl) : '<span class="val-zero">--</span>'}</b></div>
+      <div><i>当日收益${stale}</i><b>${last ? yuanHtml(last.dayPnl) : '<span class="val-zero">--</span>'}</b></div>
+      <div><i>当日年化${stale}</i><b>${last && last.d1 != null ? fmt.pct(last.d1) : '<span class="val-zero">--</span>'}</b></div>
       <div><i>累计收益</i><b>${last ? yuanHtml(last.pnl) : '<span class="val-zero">--</span>'}</b></div>
       <div><i>持仓年化</i><b>${ann ? fmt.pct(ann.ann) : '<span class="val-zero">--</span>'}</b></div>
       <div><i>当前市值</i><b>${last ? yuanText(last.value, false) : "--"}</b></div>
     </div>
     <p class="hold-meta">${last
-      ? `${buys.length - pending.length} 笔计息 · 投入 ${yuanText(last.cost, false)} 元 · 剩余 ${last.shares.toFixed(2)} 份 · 最新净值 ${last.date}${ann ? ` · 持有 ${ann.avgDays} 天` : ""}`
+      ? `${buys.length - pending.length} 笔计息 · 投入 ${yuanText(last.cost, false)} 元 · 剩余 ${last.shares.toFixed(2)} 份 · 最新净值 ${last.date}${stale}${ann ? ` · 持有 ${ann.avgDays} 天` : ""}`
       : (pending.length ? `${pending.length} 笔未到购入日，到日期后再计算收益` : "购入已记下，等对应净值后再计算收益")}${pending.length && last ? ` · 另有 ${pending.length} 笔未到购入日` : ""}</p>
     ${demo ? '<p class="hold-note">还没有银行净值，收益按演示净值估算。</p>' : ""}
     <div class="hold-actions">
@@ -2521,7 +2555,7 @@ window.CANDIDATES = [];
       <button type="button" data-fold-btn="add">再记一笔</button>
     </div>
     <div class="hold-fold" data-fold="lots">${lotRows || '<p class="hold-empty">没有可改的购入。</p>'}</div>
-    <div class="hold-fold" data-fold="days"><div class="hold-days-wrap"><table class="hold-days"><thead><tr><th>日期</th><th>净值</th><th>当日收益</th><th>累计收益</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    <div class="hold-fold" data-fold="days"><div class="hold-days-wrap"><table class="hold-days"><thead><tr><th>日期</th><th>净值</th><th>当日年化</th><th>当日收益</th><th>累计收益</th></tr></thead><tbody>${rows}</tbody></table></div></div>
     <div class="hold-fold" data-fold="add"><div class="hold-inline">
       <label>购入日期<input type="date" data-new-date="${safe}"></label>
       <label>金额（元）<input inputmode="decimal" placeholder="10000" data-new-amt="${safe}"></label>
@@ -2773,7 +2807,8 @@ window.CANDIDATES = [];
       return;
     }
     const items = [];
-    let sumValue = 0, sumPnl = 0, sumDay = 0, n = 0;
+    let sumValue = 0, sumPnl = 0, sumDay = 0, n = 0, staleN = 0;
+    const today = todayISO();
     for (const code of codes) {
       const daily = await seriesDaily(code);
       const info = HELD_INFO[code];
@@ -2781,30 +2816,35 @@ window.CANDIDATES = [];
       const real = window.MULTI_REAL && window.MULTI_REAL[code];
       const demo = !(real && Array.isArray(real.series) && real.series.length);
       const dayPnl = snap && snap.last && isFinite(snap.last.dayPnl) ? snap.last.dayPnl : null;
+      const navDate = snap && snap.last ? snap.last.date : "";
+      const stale = !!(navDate && navDate !== today);
       if (snap && snap.last) {
         sumValue += snap.last.value;
         sumPnl += snap.last.pnl;
         sumDay += snap.last.dayPnl;
         n += 1;
+        if (stale) staleN += 1;
       }
-      items.push({ code, name: productNameOf(code), snap, demo, bank: productBankOf(code), dayPnl });
+      items.push({ code, name: productNameOf(code), snap, demo, bank: productBankOf(code), dayPnl, stale });
     }
     const groups = new Map();
     items.forEach(it => {
-      const g = groups.get(it.bank.name) || { name: it.bank.name, items: [], day: 0 };
+      const g = groups.get(it.bank.name) || { name: it.bank.name, items: [], day: 0, stale: 0 };
       g.items.push(it);
       if (it.dayPnl != null) g.day += it.dayPnl;
+      if (it.stale) g.stale += 1;
       groups.set(it.bank.name, g);
     });
     const ordered = [...groups.values()].sort((a, b) => b.day - a.day || a.name.localeCompare(b.name, "zh"));
     const html = [];
     if (items.length) {
       const waiting = items.length - n;
-      html.push(`<div class="hold-sum"><span>${items.length} 只</span><span>市值 <b>${yuanText(sumValue, false)}</b></span><span>累计 ${yuanHtml(sumPnl)}</span><span>当日 ${yuanHtml(sumDay)}</span>${waiting ? `<span>${waiting} 只未起算</span>` : ""}</div>`);
+      const staleTip = staleN ? `<span>${staleN} 只净值不是今天${staleBadgeHtml(`${staleN} 只产品的最新净值日不是今天`)}</span>` : "";
+      html.push(`<div class="hold-sum"><span>${items.length} 只</span><span>市值 <b>${yuanText(sumValue, false)}</b></span><span>累计 ${yuanHtml(sumPnl)}</span><span>当日 ${yuanHtml(sumDay)}</span>${staleTip}${waiting ? `<span>${waiting} 只未起算</span>` : ""}</div>`);
     }
     ordered.forEach(g => {
       g.items.sort((a, b) => (b.dayPnl == null ? -Infinity : b.dayPnl) - (a.dayPnl == null ? -Infinity : a.dayPnl));
-      const dayLabel = g.items.some(it => it.dayPnl != null) ? `当日 ${yuanHtml(g.day)}` : "未起算";
+      const dayLabel = g.items.some(it => it.dayPnl != null) ? `当日 ${yuanHtml(g.day)}${g.stale ? staleBadgeHtml(`${g.stale} 只产品的最新净值日不是今天`) : ""}` : "未起算";
       html.push(`<div class="hold-bank"><b>${escHtml(g.name)}</b><span>${g.items.length} 只 · ${dayLabel}</span></div>`);
       g.items.forEach(it => {
         html.push(`<article class="card hold-card">
