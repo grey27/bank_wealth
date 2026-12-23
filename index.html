@@ -297,7 +297,7 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
 
 /* ---------- 详情抽屉（全屏） ---------- */
 .drawer-mask {
-  position: fixed; inset: 0; z-index: 100; background: rgba(40, 30, 90, .45);
+  position: fixed; inset: 0; z-index: 140; background: rgba(40, 30, 90, .45);
   display: flex; align-items: flex-end; justify-content: center;
 }
 .drawer {
@@ -419,11 +419,11 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
 
 /* ---------- 持仓 ---------- */
 .hold-mask {
-  position: fixed; inset: 0; z-index: 130; background: rgba(40, 30, 90, .45);
+  position: fixed; inset: 0; z-index: 130; background: #f4f2fb;
   display: flex; justify-content: center; overflow: hidden;
 }
 .hold-sheet {
-  width: min(920px, 100%); height: 100%; max-height: 100%;
+  width: 100%; height: 100%; max-height: 100%;
   background: #f4f2fb; display: flex; flex-direction: column; min-height: 0;
 }
 .hold-head {
@@ -2454,6 +2454,20 @@ window.CANDIDATES = [];
     const pts = valuedPoints(daily);
     return pts.find(p => p.date >= date && p.date <= todayISO()) || null;
   }
+  function prevValuedNav(daily, date) {
+    const pts = valuedPoints(daily);
+    let prev = null;
+    for (const p of pts) {
+      if (p.date >= date) break;
+      prev = p;
+    }
+    return prev;
+  }
+  function buyStartNav(daily, confirmDate, confirmNav) {
+    const prev = prevValuedNav(daily, confirmDate);
+    if (prev && prev.nav > 0) return prev.nav;
+    return confirmNav;
+  }
   function settleTrades(trades, daily) {
     const out = [];
     (trades || []).forEach(t => {
@@ -2469,8 +2483,9 @@ window.CANDIDATES = [];
       if (hit) {
         const amount = Number(t.amount) > 0 ? Number(t.amount)
           : (Number(t.nav) > 0 && Number(t.shares) > 0 ? Number(t.shares) * Number(t.nav) : null);
-        const shares = amount > 0 ? amount / hit.nav : Number(t.shares);
-        if (shares > 0) out.push(Object.assign({}, t, { date: hit.date, userDate, nav: hit.nav, shares, amount, pending: false }));
+        const nav = buyStartNav(daily, hit.date, hit.nav);
+        const shares = amount > 0 && nav > 0 ? amount / nav : Number(t.shares);
+        if (shares > 0) out.push(Object.assign({}, t, { date: hit.date, userDate, nav, shares, amount, pending: false }));
         return;
       }
       const confirm = String(t.date || "").slice(0, 10);
@@ -2523,7 +2538,9 @@ window.CANDIDATES = [];
       const prevShares = prevLots.reduce((s, l) => s + l.shares, 0);
       if (shares <= 1e-8 && prevShares <= 1e-8) { prevNav = p.nav; prevDate = p.date; return; }
       const cost = lotsNow.reduce((s, l) => s + l.cost, 0);
-      const dayPnl = (prevNav != null && prevShares > 0) ? prevShares * (p.nav - prevNav) : 0;
+      const added = Math.max(0, shares - prevShares);
+      const earnShares = prevShares + added;
+      const dayPnl = (prevNav != null && earnShares > 0) ? earnShares * (p.nav - prevNav) : 0;
       days.push({
         date: p.date, nav: p.nav, shares, cost,
         value: shares * p.nav, pnl: shares * p.nav - cost, dayPnl,
@@ -2743,9 +2760,10 @@ window.CANDIDATES = [];
       const daily = await seriesDaily(code);
       const hit = resolveBuyNav(daily, date);
       if (hit) {
+        const nav = buyStartNav(daily, hit.date, hit.nav);
         return {
           type: "buy", date, tradeDate: date, confirmDate: hit.date,
-          nav: hit.nav, confirmNav: hit.nav, shares: amount / hit.nav, amount,
+          nav, confirmNav: nav, shares: amount / nav, amount,
           navNote: hit.date === date ? "" : `，净值取 ${hit.date}`,
         };
       }
@@ -2832,7 +2850,11 @@ window.CANDIDATES = [];
   function closeHold() {
     const m = $("#holdMask");
     if (m) m.classList.add("hidden");
+    if ($("#drawerMask") && !$("#drawerMask").classList.contains("hidden")) return;
+    if ($("#manageMask") && !$("#manageMask").classList.contains("hidden")) return;
+    document.body.style.overflow = "";
   }
+  function userCloseHold() { curLayer() === "hold" ? history.back() : closeHold(); }
   async function renderHoldings() {
     const box = $("#holdList");
     if (!box) return;
@@ -2898,6 +2920,8 @@ window.CANDIDATES = [];
     const m = $("#holdMask");
     if (!m) return;
     m.classList.remove("hidden");
+    document.body.style.overflow = "hidden";
+    pushLayer("hold");
     await renderHoldings();
   }
   window.openHoldings = openHoldings;
@@ -4007,6 +4031,7 @@ window.CANDIDATES = [];
     if (layer !== "edit") doCloseEdit();
     if (layer !== "manage") doCloseManage();
     if (layer !== "drawer") doCloseDrawer();
+    if (layer !== "hold" && layer !== "drawer") closeHold();
   }
   /* 主页（无浮层）下按浏览器回退键：不退出主页。
      - 落到 layer=null 且没有任何浮层打开 → 重新压入主页状态，把这次回退「吃掉」。
@@ -4014,7 +4039,7 @@ window.CANDIDATES = [];
   function onPop() {
     const layer = curLayer();
     if (layer === null) {
-      const anyOpen = isOpen("#drawerMask") || isOpen("#manageMask") || isOpen("#editMask");
+      const anyOpen = isOpen("#drawerMask") || isOpen("#manageMask") || isOpen("#editMask") || isOpen("#holdMask");
       if (anyOpen) { syncLayers(); return; }
       history.pushState({ layer: null }, ""); // 拦截：留在主页
       return;
@@ -4026,6 +4051,7 @@ window.CANDIDATES = [];
   function closeDrawer() {
     $("#drawerMask").classList.add("hidden");
     if (!$("#manageMask").classList.contains("hidden")) return;
+    if ($("#holdMask") && !$("#holdMask").classList.contains("hidden")) return;
     document.body.style.overflow = "";
     if (chart) { chart.dispose(); chart = null; }
   }
@@ -6315,8 +6341,8 @@ window.CANDIDATES = [];
   $("#btnManage").addEventListener("click", () => { if (window.openManage) window.openManage(); });
 
   /* --- 持仓页 --- */
-  $("#btnCloseHold").addEventListener("click", closeHold);
-  $("#holdMask").addEventListener("click", e => { if (e.target === $("#holdMask")) closeHold(); });
+  $("#btnCloseHold").addEventListener("click", userCloseHold);
+  $("#holdMask").addEventListener("click", e => { if (e.target === $("#holdMask")) userCloseHold(); });
   $("#btnAddHold").addEventListener("click", () => {
     const form = $("#holdForm");
     form.classList.toggle("hidden");
@@ -6378,7 +6404,7 @@ window.CANDIDATES = [];
       return;
     }
     const open = e.target.closest("[data-open]");
-    if (open) { closeHold(); openDrawer(open.dataset.open); }
+    if (open) { openDrawer(open.dataset.open); }
   }
   $("#holdQ").addEventListener("input", () => {
     holdPick = "";
