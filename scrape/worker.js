@@ -625,13 +625,15 @@ function parseIcbcQuotaHtml(html) {
   }
   if (/售罄/.test(text)) quotaState = "sold_out";
   let remainQuota = null;
-  if (quotaState === "available" && text) {
-    const pm = text.match(/剩余额度\s*([\d.]+)\s*(万|亿)/);
+  // 「>1亿元」是下界描述，不折成具体数字；带千分位的「4,847.50万美元」先去掉逗号再取数。
+  if (quotaState === "available" && text && !/[>＞]/.test(text)) {
+    const pm = String(text).replace(/[,，]/g, "").match(/([\d.]+)\s*(万|亿)/);
     if (pm) remainQuota = Number(pm[1]) * (pm[2] === "亿" ? 1e8 : 1e4);
   }
   if (!quotaState && !text) return null;
   const quotaText = text ? text.replace(/^剩余额度/, "").trim() : null;
-  return { remainQuota, quotaState, quotaText: quotaText || null, saleStatus: null, currency: "CNY" };
+  const currency = /美元/.test(text || "") ? "USD" : "CNY";
+  return { remainQuota, quotaState, quotaText: quotaText || null, saleStatus: null, currency };
 }
 
 /**
@@ -1013,7 +1015,7 @@ export async function icbcLive(code, opts = {}) {
   };
   // 额度（NoSession 个人网银 mybank 详情页，免登录）；优先用本函数已解析的 meta，缺失时回落 web(papi 路径已附带)。
   // 只要任一额度字段存在即附带（remainQuota 可能为空，但 quotaText 如 ">1亿元" 仍有意义），失败静默，不影响净值主链路。
-  const qsrc = (meta && (meta.remainQuota != null || meta.quotaText != null)) ? meta : (web || {});
+  const qsrc = (meta && (meta.remainQuota != null || meta.quotaText != null || meta.quotaState != null)) ? meta : (web || {});
   if (qsrc && (qsrc.remainQuota != null || qsrc.quotaText != null || qsrc.quotaState != null)) {
     out.remainQuota = qsrc.remainQuota != null ? qsrc.remainQuota : null;
     out.quotaState = qsrc.quotaState != null ? qsrc.quotaState : null;
@@ -3214,7 +3216,10 @@ export async function fetchProductFull(code, opts = {}) {
   //   quota 只抓额度（跑银行抓取取 bankResults 里的额度字段，不抓净值/信息）；
   //   all   全抓（兼容详情页完整刷新 / 调试端点）。
   // 凡抓净值的地方（nav / all）一律不调产品信息接口（BOB_INFO_EP 等），信息只在添加产品与「刷信息」时抓取。
+  // 2026-12-24：工行货架产品刷净值时同步取额度。icbcLive 本来就会打开 mybank 详情页
+  // （名称 / T+0 净值表 / 剩余额度同页），nav 模式把额度一并下发，前端刷净值时写回额度列。
   const mode = opts.mode || "all";
+  const icbcNavQuota = mode === "nav" && String(opts.agent || "").toLowerCase() === "icbc";
   // 2026-10-31 优化：按各银行净值披露时间表，未到「下一净值披露时刻」的产品无需回源。
   // 例：中邮当晚23点出当日净值，某产品最新净值日=10-30，则 10-31 23:00 前都不可能出新数据 → 跳过。
   // 返回 navIncremental:true, series:[]，前端/定时脚本按「已是最新、0 新增点」处理（不误判失败、不丢历史）。
@@ -3225,13 +3230,31 @@ export async function fetchProductFull(code, opts = {}) {
     // 工行(icbc) default 时间表(次日10:00)判定，把本已出 10-30 净值的中邮/中信产品误跳过。
     const pubMs = nextNavPublishMs(issuer || agent, opts.since);
     if (pubMs && Date.now() < pubMs) {
+      // 净值未到披露点可以跳过回源；工行额度与净值披露时刻无关，刷净值时仍要同步取剩余额度。
+      const timings = [{ stage: "schedule-skip", ms: 0, note: "未到净值披露时间，跳过回源" }];
+      let skipQuota = null;
+      if (icbcNavQuota) {
+        const qT0 = Date.now();
+        const q = await icbcQuota(c, transport).catch(() => null);
+        navTiming(timings, "4.额度·icbc", Date.now() - qT0, q ? ("hit status=" + (q.quotaState || q.quotaText || "-")) : "null");
+        if (q) {
+          skipQuota = {
+            remainQuota: q.remainQuota != null ? q.remainQuota : null,
+            remainQuotaPct: null,
+            saleStatus: q.saleStatus || null,
+            currency: q.currency || null,
+            quotaState: q.quotaState || null,
+            quotaText: q.quotaText || null,
+          };
+        }
+      }
       return {
         code: c,
         navVia: "schedule-skip",
         navPort: "skip",
         nav: { series: [], kind: "nav", navBasis: "nav", source: "schedule-skip", navIncremental: true },
-        name: null, manager: null, info: null, benchmark: null, quota: null, bankInfo: null,
-        timings: [{ stage: "schedule-skip", ms: 0, note: "未到净值披露时间，跳过回源" }],
+        name: null, manager: null, info: null, benchmark: null, quota: skipQuota, bankInfo: null,
+        timings,
         preferredBank: undefined,
       };
     }
@@ -3952,7 +3975,7 @@ export async function fetchProductFull(code, opts = {}) {
   //   都指向发行行，而发行行通常无额度字段 → 额度整列落空（截图里显示 "--"），与此同时代销
   //   银行其实已返回额度（富民 residual_amount）。故补「已抓结果遍历」这一层，净值定标不变。
   let quota = null;
-  if (mode === "quota" || mode === "all") {
+  if (mode === "quota" || mode === "all" || icbcNavQuota) {
   const quotaSrcOf = (cand) => (cand && (cand.remainQuota != null || cand.remainQuotaPct != null || cand.quotaState != null || cand.quotaText != null)) ? cand : null;
   let quotaFrom = null;
   const quotaOrder = [];
@@ -4017,7 +4040,7 @@ export async function fetchProductFull(code, opts = {}) {
       navLog("quota code=" + c + " via=icbc(补抓·净值由他行提供) status=" + (q.quotaState || "-") + " text=" + (q.quotaText || "-"));
     }
   }
-  } // 关闭「仅 quota/all 模式抓额度」包裹
+  } // 关闭「quota/all，以及工行 nav 同步额度」包裹
 
   const name = (bankInfo && bankInfo.name) || (info && info.name) || (nav && nav.name) || null;
   const manager = (bankInfo && bankInfo.manager) || (info && info.manager) || null;
@@ -4075,7 +4098,7 @@ export async function fetchProductFull(code, opts = {}) {
   // 2026-10-22 模式门控：只下发当前模式对应的字段，其余置 null（前端只写对应字段，互不影响）
   const retNav = (mode === "nav" || mode === "all");
   const retInfo = (mode === "info" || mode === "all");
-  const retQuota = (mode === "quota" || mode === "all");
+  const retQuota = (mode === "quota" || mode === "all" || icbcNavQuota);
   return {
     code: c,
     isCash: isCash || undefined,              // 银行直连识别到现金管理类（OPEN_TYPE=6/XJL 等）→ 前端从源头拦截

@@ -944,7 +944,7 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
   </div>
 </div>
 
-<footer class="foot" id="footTip"><span class="foot-btns"><button id="btnRefreshNav" type="button" title="只重新抓取当前银行产品的净值（不抓额度、不抓产品信息）">刷净值</button><button id="btnRefreshQuota" type="button" title="只重新抓取当前银行产品的剩余可购额度（不动净值、不动产品信息）">刷额度</button><button id="btnRefreshInfo" type="button" title="只重新抓取当前银行产品的静态信息（最短持有/风险/成立日期/登记编码）">刷信息</button><button id="btnToggleTime" type="button" title="显示 / 隐藏 抓取时间、时间分解、业绩比较基准、登记编码、持有期、风险、成立日期列">时间</button></span><span id="footMsg">数据加载中…</span></footer>
+<footer class="foot" id="footTip"><span class="foot-btns"><button id="btnRefreshNav" type="button" title="重新抓取当前银行产品的净值（工行同时刷新剩余额度；不抓产品信息）">刷净值</button><button id="btnRefreshQuota" type="button" title="只重新抓取当前银行产品的剩余可购额度（不动净值、不动产品信息）">刷额度</button><button id="btnRefreshInfo" type="button" title="只重新抓取当前银行产品的静态信息（最短持有/风险/成立日期/登记编码）">刷信息</button><button id="btnToggleTime" type="button" title="显示 / 隐藏 抓取时间、时间分解、业绩比较基准、登记编码、持有期、风险、成立日期列">时间</button></span><span id="footMsg">数据加载中…</span></footer>
 
 <main class="table-wrap" id="tableWrap">
   <table class="ptable" id="ptable">
@@ -5430,9 +5430,11 @@ window.CANDIDATES = [];
     //   all/缺省 → 三类都写（兼容详情页完整刷新 / 初始落盘 / 添加产品）
     // 此前的「刷净值也刷额度」行为（2026-10-15）已按用户 2026-10-22 指令取消：
     // 刷净值按钮只刷净值，额度由独立的「刷额度」按钮抓取。
+    // 2026-12-24：工行货架产品刷净值时同步写额度（详情页本就会带回剩余额度）。
+    const icbcNavQuota = (mode === "nav" && String(bank || "").toLowerCase() === "icbc");
     const writeSeries = (mode !== "info" && mode !== "quota");
     const writeInfo   = (mode !== "nav" && mode !== "quota");
-    const writeQuota  = (mode !== "nav" && mode !== "info");
+    const writeQuota  = (mode !== "nav" && mode !== "info") || icbcNavQuota;
     if (writeSeries && (!res.series || !res.series.length)) {
       // 纯刷净值却无序列 → 判失败（不误改信息）。
       // ⚠ 2026-10-31 例外：增量腿跑通但 0 新增点（res.navIncremental）=「已是最新」，不是「没抓到」
@@ -5448,6 +5450,9 @@ window.CANDIDATES = [];
     // 刷净值时把 res 里的信息字段丢弃，沿用旧值 → 实现「只刷净值」（额度除外，见 writeQuota）
     const info = writeInfo ? res : {};
     const quotaSrc = writeQuota ? res : {};
+    // 本轮确实带回了额度字段时，按新值覆盖（售罄时 remainQuota 为空，不能回落到上一轮的旧数字）。
+    const gotQuota = writeQuota && (quotaSrc.remainQuota != null || quotaSrc.remainQuotaPct != null ||
+      quotaSrc.saleStatus != null || quotaSrc.quotaState != null || quotaSrc.quotaText != null);
     // 2026-10-27：手动售罄标记（prev.quotaManual）优先于数据源——ICBC 免登录页面对「私银尊享」等
     // 产品只返回模板值「>1亿元」、不反映真实售罄（真实售罄仅签名 App 网关可见）。用户对照 App 后
     // 手动标记售罄，刷额度/刷净值不得覆盖它；取消标记后才恢复数据源驱动。
@@ -5469,16 +5474,17 @@ window.CANDIDATES = [];
         // （含对象/NaN/字符串）一律落 null，下次刷额度即自愈；正常数值不受影响。
         const nw = quotaSrc.remainQuota;
         if (nw != null && isFinite(Number(nw))) return Number(nw);
+        if (gotQuota) return null;
         const od = prev && prev.remainQuota;
         if (od != null && isFinite(Number(od))) return Number(od);
         return null;
       })(),
-      remainQuotaPct: qManual ? null : ((quotaSrc.remainQuotaPct != null) ? quotaSrc.remainQuotaPct : (prev && prev.remainQuotaPct != null ? prev.remainQuotaPct : null)),
-      saleStatus: qManual ? null : (quotaSrc.saleStatus || (prev && prev.saleStatus) || null),
-      currency: qManual ? null : (quotaSrc.currency || (prev && prev.currency) || null),
-      quotaState: qManual ? "sold_out" : (quotaSrc.quotaState || (prev && prev.quotaState) || null),
-      quotaText: qManual ? "售罄" : (quotaSrc.quotaText || (prev && prev.quotaText) || null),
-      isQuotaTension: qManual ? null : (quotaSrc.isQuotaTension || (prev && prev.isQuotaTension) || null),
+      remainQuotaPct: qManual ? null : (gotQuota ? (quotaSrc.remainQuotaPct != null ? quotaSrc.remainQuotaPct : null) : (prev && prev.remainQuotaPct != null ? prev.remainQuotaPct : null)),
+      saleStatus: qManual ? null : (gotQuota ? (quotaSrc.saleStatus || null) : ((prev && prev.saleStatus) || null)),
+      currency: qManual ? null : (gotQuota ? (quotaSrc.currency || null) : ((prev && prev.currency) || null)),
+      quotaState: qManual ? "sold_out" : (gotQuota ? (quotaSrc.quotaState || null) : ((prev && prev.quotaState) || null)),
+      quotaText: qManual ? "售罄" : (gotQuota ? (quotaSrc.quotaText || null) : ((prev && prev.quotaText) || null)),
+      isQuotaTension: qManual ? null : (gotQuota ? (quotaSrc.isQuotaTension || null) : ((prev && prev.isQuotaTension) || null)),
       // 手动售罄标记随对象持久保留（取消标记置 false；数据源驱动的为 null）
       quotaManual: qManual ? true : ((prev && prev.quotaManual) || null),
       benchmark: (info.benchmark != null) ? trimBenchmark(info.benchmark)
@@ -5960,7 +5966,8 @@ window.CANDIDATES = [];
         // 2026-10-18 修复：落盘刷新完成消息（含用时），使关闭网页再打开后「用时 Xs」不丢失
         try { localStorage.setItem("observer_bank_refresh_msg", JSON.stringify(state.bankRefreshMsg)); } catch (e) {}
         setFootMsg(doneMsg); // 更新 footDefault 并立即落 DOM（此时 busy=false，直接显示完成消息）
-        toast(`已刷新 ${todo.length} 个产品的${mode === "info" ? "信息" : (mode === "quota" ? "额度" : "净值")}`);
+        const icbcNav = mode === "nav" && todo.some(t => String(t.bank || "").toLowerCase() === "icbc");
+        toast(`已刷新 ${todo.length} 个产品的${mode === "info" ? "信息" : (mode === "quota" ? "额度" : (icbcNav ? "净值和额度" : "净值"))}`);
         resolve();
       });
     });
@@ -5981,7 +5988,7 @@ window.CANDIDATES = [];
     snap.sort(byOldestRefresh);
     return { snap, skipped };
   }
-  // 刷净值：只重新抓取净值（信息若已补全则跳过），先清本轮产品的「抓取时间 / 时间分解」
+  // 刷净值：重新抓取净值（信息若已补全则跳过）；工行产品同步刷新剩余额度。先清本轮产品的「抓取时间 / 时间分解」
   async function refreshBankNav() {
     const items = await fetchBriefItems();
     const { snap, skipped } = takeListRefresh(items);

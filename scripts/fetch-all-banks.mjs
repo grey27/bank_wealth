@@ -199,7 +199,7 @@ async function fetchViaWorker(code, bank, since, regCode, name) {
   //   WPBK24M0501T/132040B/EW7019D）。传上 regCode 后，兜底按登记编码精确双键命中。
   const url =
     WORKER_BASE + "/api/product?code=" + encodeURIComponent(code) +
-    "&issuer=" + encodeURIComponent(bank) + "&mode=nav&noCache=1" +
+    "&issuer=" + encodeURIComponent(bank) + "&agent=" + encodeURIComponent(bank) + "&mode=nav&noCache=1" +
     (since ? "&since=" + encodeURIComponent(since) : "") +
     (regCode ? "&regCode=" + encodeURIComponent(regCode) : "") +
     (name ? "&name=" + encodeURIComponent(name) : "");
@@ -258,6 +258,15 @@ function mergeWorkerRecord(existing, R, prodBank) {
   merged.manager = R.manager || existing.manager || null;
   if (R.benchmark) merged.benchmark = R.benchmark;
   if (R.quota != null) merged.quota = R.quota;
+  // 工行 nav 模式会同步带回额度；有额度对象时按本轮结果覆盖，售罄时清掉旧的剩余数字。
+  if (R.quota && typeof R.quota === "object" && !(existing && existing.quotaManual)) {
+    merged.remainQuota = R.quota.remainQuota != null ? Number(R.quota.remainQuota) : null;
+    merged.remainQuotaPct = R.quota.remainQuotaPct != null ? R.quota.remainQuotaPct : null;
+    merged.saleStatus = R.quota.saleStatus || null;
+    merged.currency = R.quota.currency || null;
+    merged.quotaState = R.quota.quotaState || null;
+    merged.quotaText = R.quota.quotaText || null;
+  }
   // 2026-10-30：序列一律按日期并集，**永不覆盖式替换**（避免上游只回部分历史时冲掉整段历史）
   const isInc = !!(R.nav && R.nav.navIncremental);
   const prevSeries = existing && Array.isArray(existing.series) ? existing.series : null;

@@ -234,6 +234,13 @@ function navMapInCatalog(map) {
 function mergeNavRecord(code, record) {
   const existing = readNavForCodes([code])[code] || null;
   const merged = navMergeEntry(existing, record) || record;
+  // 净值合并按「更新的净值日」取主记录，额度字段只补空。刷额度/工行刷净值会提交本轮额度，
+  // 售罄时 remainQuota 为空，必须按提交值覆盖，否则旧的剩余数字会留在库里。
+  if (record && typeof record === "object") {
+    for (const k of ["remainQuota", "remainQuotaPct", "saleStatus", "quotaState", "quotaText", "isQuotaTension", "quotaManual", "currency"]) {
+      if (Object.prototype.hasOwnProperty.call(record, k)) merged[k] = record[k];
+    }
+  }
   if (typeof merged.benchmark === "string") merged.benchmark = trimBenchmarkText(merged.benchmark);
   upsertNavRecord(code, merged);
   return merged;
@@ -929,7 +936,7 @@ const server = http.createServer(async (req, res) => {
     // 缺失/为空 → 全量历史（添加产品 / 旧前端兼容）。
     const since = (u.searchParams.get("since") || "").trim();
     // 2026-10-22 用户规则（额度和净值拆分）：mode 决定本次只抓哪一类数据，透传给 fetchProductFull——
-    //   nav   只抓净值（不调产品信息、不抓额度）
+    //   nav   只抓净值（不调产品信息、不抓额度）；工行货架例外：刷净值同步下发额度
     //   info  只抓产品信息 + 业绩基准（不抓净值、不抓额度）
     //   quota 只抓额度
     //   all   全抓（兼容详情页完整刷新 / 调试端点）

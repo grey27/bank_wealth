@@ -226,6 +226,7 @@ function asStored(v) {
   return typeof v === "string" ? v : JSON.stringify(v);
 }
 function numOrNull(v) {
+  if (v == null || v === "") return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
