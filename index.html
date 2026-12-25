@@ -125,18 +125,22 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 }
 .search-row input:focus { border-color: var(--blue); }
 
-.bank-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 2px 8px; }
+/* 银行筛选只占一行，在行内滑动，不再把列表往下挤 */
+.bank-row {
+  display: flex; flex-wrap: nowrap; gap: 6px; padding: 2px 0;
+  overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.bank-row::-webkit-scrollbar { display: none; }
 .bank-chip {
-  flex: 0 0 auto; min-height: 36px; padding: 6px 14px; border-radius: 999px;
-  font-size: calc(13.5px * var(--fs)); font-weight: 500; color: var(--ink);
+  flex: 0 0 auto; min-height: 32px; padding: 4px 12px; border-radius: 999px;
+  font-size: calc(13px * var(--fs)); font-weight: 500; color: var(--ink);
   background: #fff; border: 1px solid var(--line); transition: background .15s, color .15s;
 }
 .bank-chip:active { background: #e7eef8; }
 .bank-chip.active { background: var(--brand-1); border-color: var(--brand-1); color: #fff; font-weight: 600; }
 .bank-chip .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
 
-/* 银行筛选全部换行显示：手机上不再出现需要左右滑动的区域 */
-.bank-row { flex-wrap: wrap; }
 
 
 /* ---------- 产品列表 ---------- */
@@ -679,8 +683,8 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
 
 /* 产品管理页复用概览页的 hero/panel/bank-row/table-wrap/ptable，去掉全屏卡片内的多余阴影 */
 .mg-panel .table-wrap { box-shadow: none; margin: 0; }
-.mg-panel .hero { padding: 12px 12px 6px; }
-.mg-panel .panel { padding: 4px 12px 6px; }
+.mg-panel .hero { padding: 8px 12px 0; }
+.mg-panel .panel { padding: 6px 10px; }
 
 /* 窄屏 / 平板：收敛间距与触口，表格仍横向滚动，底部按钮留在视口内 */
 @media (max-width: 1024px) {
@@ -696,7 +700,7 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
   .head-icons { gap: 4px; flex-wrap: nowrap; }
   .head-icons .icon-btn { min-width: 36px; height: 36px; padding: 0; }
   .table-wrap { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
-  .bank-chip { min-height: 36px; padding: 8px 14px; }
+  .bank-chip { min-height: 32px; padding: 4px 12px; }
   .foot {
     position: sticky; bottom: 0; z-index: 40;
     flex-wrap: wrap; justify-content: flex-start; gap: 6px;
