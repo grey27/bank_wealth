@@ -3636,7 +3636,8 @@ window.CANDIDATES = [];
   let _rankCache = null;
   // 这几列能在数据库里对全部产品排完再分页。其余列的数字在页面上才算出来，
   // 只排当前页会让下一页接不上，所以改成先取全表再排。
-  const SERVER_SORT = new Set(["name", "risk", "established", "navDate", "cycleDays", "holdDays", "estDays", "dailyWan"]);
+  const SERVER_SORT = new Set(["name", "risk", "established", "navDate", "cycleDays", "holdDays", "estDays", "dailyWan",
+    "y7", "y14", "y1m", "y3m", "since"]);
   function rankFilterSig() {
     const held = state.heldOnly && HELD_CODES ? [...HELD_CODES].sort().join(",") : "";
     return [state.bank || "", state.q || "", state.starOnly ? 1 : 0, state.heldOnly ? 1 : 0, state.quotaFilter || "", held].join("\0");

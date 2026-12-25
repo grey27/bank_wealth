@@ -157,6 +157,21 @@ CREATE TABLE IF NOT EXISTS nav_point (
   PRIMARY KEY (code, nav_date)
 );
 
+-- 每个产品最新净值日的年化。入库时就算好，列表按 7日/1月/3月 排序不再把全部净值拉到浏览器重算。
+CREATE TABLE IF NOT EXISTS nav_metric (
+  code TEXT PRIMARY KEY,
+  y7 REAL,
+  y14 REAL,
+  y1m REAL,
+  y3m REAL,
+  since_ann REAL
+);
+CREATE INDEX IF NOT EXISTS idx_metric_y7 ON nav_metric(y7);
+CREATE INDEX IF NOT EXISTS idx_metric_y14 ON nav_metric(y14);
+CREATE INDEX IF NOT EXISTS idx_metric_y1m ON nav_metric(y1m);
+CREATE INDEX IF NOT EXISTS idx_metric_y3m ON nav_metric(y3m);
+CREATE INDEX IF NOT EXISTS idx_metric_since ON nav_metric(since_ann);
+
 CREATE TABLE IF NOT EXISTS refresh_state (
   code TEXT PRIMARY KEY,
   refreshed_at INTEGER,
@@ -452,6 +467,7 @@ function saveNav(data) {
   if (!map || typeof map !== "object") return;
   db.prepare("DELETE FROM nav_point").run();
   db.prepare("DELETE FROM nav_snapshot").run();
+  db.prepare("DELETE FROM nav_metric").run();
   const snap = db.prepare(`INSERT INTO nav_snapshot(
     code, name, manager, bank, kind, nav, nav_date, nav_latest, currency, remain_quota,
     quota_state, nav_via, nav_port, last_src_mode, last_src_via, last_src_port,
@@ -464,6 +480,60 @@ function saveNav(data) {
     if (!rec || typeof rec !== "object") continue;
     insertNavRecord(snap, point, String(rec.code || rawCode), rec, now);
   }
+}
+
+// 与页面 computeMetrics 的 annAt 同一口径：从最早净值日补齐到最新净值日的自然日，
+// 未披露日沿用上一净值，再从最新日往回推 n 个日历日。历史不足 n 天返回 null。
+function addDaysISO(ds, n) {
+  const y = +ds.slice(0, 4);
+  const m = +ds.slice(5, 7);
+  const dd = +ds.slice(8, 10);
+  const a = Math.floor((14 - m) / 12);
+  const yy = y + 4800 - a;
+  const mm = m + 12 * a - 3;
+  const num = dd + Math.floor((153 * mm + 2) / 5) + 365 * yy + Math.floor(yy / 4)
+    - Math.floor(yy / 100) + Math.floor(yy / 400) - 32045 + n;
+  const A = num + 32044;
+  const B = Math.floor((4 * A + 3) / 146097);
+  const C = A - Math.floor((146097 * B) / 4);
+  const D = Math.floor((4 * C + 3) / 1461);
+  const E = C - Math.floor((1461 * D) / 4);
+  const M = Math.floor((5 * E + 2) / 153);
+  const day = E - Math.floor((153 * M + 2) / 5) + 1;
+  const mn = M + 3 - 12 * Math.floor(M / 10);
+  const yr = 100 * B + D - 4800 + Math.floor(M / 10);
+  return yr + "-" + String(mn).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+}
+
+export function annualizedFromSeries(series) {
+  const pts = (series || []).filter((p) => p && p[0] && Number.isFinite(Number(p[1])));
+  const empty = { y7: null, y14: null, y1m: null, y3m: null, since: null };
+  if (!pts.length) return empty;
+  pts.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  const navMap = {};
+  for (const p of pts) navMap[p[0]] = Number(p[1]);
+  const start = pts[0][0];
+  const end = pts[pts.length - 1][0];
+  const daily = [];
+  let last = Number(pts[0][1]);
+  for (let cur = start; cur <= end; cur = addDaysISO(cur, 1)) {
+    if (navMap[cur] !== undefined) last = navMap[cur];
+    daily.push(last);
+  }
+  const i = daily.length - 1;
+  const ann = (n) => {
+    if (i < n) return null;
+    const prev = daily[i - n];
+    if (!prev || prev <= 0) return null;
+    return Math.round((daily[i] / prev - 1) * 365 / n * 100 * 100) / 100;
+  };
+  return { y7: ann(7), y14: ann(14), y1m: ann(30), y3m: ann(90), since: ann(i) };
+}
+
+function saveMetrics(code, series) {
+  const m = annualizedFromSeries(series);
+  db.prepare(`INSERT OR REPLACE INTO nav_metric(code, y7, y14, y1m, y3m, since_ann)
+    VALUES(?, ?, ?, ?, ?, ?)`).run(code, m.y7, m.y14, m.y1m, m.y3m, m.since);
 }
 
 function insertNavRecord(snap, point, rawCode, rec, now) {
@@ -502,6 +572,7 @@ function insertNavRecord(snap, point, rawCode, rec, now) {
     const acc = pt.length > 2 && pt[2] != null && pt[2] !== "" ? numOrNull(pt[2]) : null;
     point.run(code, String(pt[0]), nav, acc);
   }
+  saveMetrics(code, series);
 }
 
 export function upsertNavRecord(code, record) {
@@ -511,6 +582,7 @@ export function upsertNavRecord(code, record) {
     if (!c) return;
     db.prepare("DELETE FROM nav_point WHERE code = ?").run(c);
     db.prepare("DELETE FROM nav_snapshot WHERE code = ?").run(c);
+    db.prepare("DELETE FROM nav_metric WHERE code = ?").run(c);
     const snap = db.prepare(`INSERT INTO nav_snapshot(
       code, name, manager, bank, kind, nav, nav_date, nav_latest, currency, remain_quota,
       quota_state, nav_via, nav_port, last_src_mode, last_src_via, last_src_port,
@@ -704,6 +776,12 @@ export function queryProductPage(opt) {
     holdDays: `CASE WHEN p.term_days IS NULL THEN 1 ELSE 0 END, p.term_days ${dir}, p.code`,
     estDays: `CASE WHEN p.established IS NULL OR p.established = '' THEN 1 ELSE 0 END, p.established ${estDir}, p.code`,
     dailyWan: `CASE WHEN w.daily_wan IS NULL THEN 1 ELSE 0 END, w.daily_wan ${dir}, p.code`,
+    // 年化在写入净值时就算好，存在 nav_metric 里，空值排在最后
+    y7: `CASE WHEN m.y7 IS NULL THEN 1 ELSE 0 END, m.y7 ${dir}, p.code`,
+    y14: `CASE WHEN m.y14 IS NULL THEN 1 ELSE 0 END, m.y14 ${dir}, p.code`,
+    y1m: `CASE WHEN m.y1m IS NULL THEN 1 ELSE 0 END, m.y1m ${dir}, p.code`,
+    y3m: `CASE WHEN m.y3m IS NULL THEN 1 ELSE 0 END, m.y3m ${dir}, p.code`,
+    since: `CASE WHEN m.since_ann IS NULL THEN 1 ELSE 0 END, m.since_ann ${dir}, p.code`,
   };
   const sortLocal = !orderMap[sort];
   const orderSql = orderMap[sort] || orderMap.name;
@@ -737,6 +815,7 @@ export function queryProductPage(opt) {
     SELECT p.code AS code, p.bank AS bank, p.name AS name
     FROM product p
     LEFT JOIN nav_snapshot s ON s.code = p.code
+    LEFT JOIN nav_metric m ON m.code = p.code
     LEFT JOIN (
       SELECT code,
              CASE
