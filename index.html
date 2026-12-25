@@ -333,12 +333,45 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
 .pcard-more p span:first-child { flex: none; color: #8aa; width: 4.5em; }
 .pcard-more p span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .plist.show-time .pcard-more { display: block; }
+/* ---------- 列表视图：一行一个产品，数字固定成列，方便上下比对 ---------- */
+.plist.view-list { display: block; padding: 0; }
+.plist.view-list .pcard:has(.mg-pick) { grid-template-columns: auto minmax(0, 1fr) auto; }
+.plist.view-list .pcard {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center; column-gap: 8px; border-radius: 0; border-left: 0; border-right: 0;
+  border-top: 0; box-shadow: none; padding: 7px 10px;
+}
+.plist.view-list .pcard:nth-child(even) { background: var(--row-alt); }
+.plist.view-list .pcard-top { display: contents; }
+.plist.view-list .mg-pick { grid-column: 1; grid-row: 1; }
+.plist.view-list .pcard-name { grid-column: 1; grid-row: 1; font-size: calc(13.5px * var(--fs)); -webkit-line-clamp: 1; }
+.plist.view-list .mg-pick ~ .pcard-name { grid-column: 2; }
+.plist.view-list .pcard-name .name-bank { display: inline; margin: 0 0 0 6px; font-size: calc(11px * var(--fs)); }
+.plist.view-list .pcard-side { grid-column: 1; grid-row: 2; flex-direction: row; align-items: center; gap: 6px; max-width: none; }
+.plist.view-list .mg-pick ~ .pcard-side { grid-column: 2; }
+.plist.view-list .pcard-tags { grid-column: 2; grid-row: 1; margin: 0; justify-content: flex-end; }
+.plist.view-list .mg-pick ~ .pcard-tags { grid-column: 3; }
+.plist.view-list .pcard-metrics {
+  grid-column: 1 / -1; grid-row: 3; margin-top: 4px; padding-top: 0; border-top: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.plist.view-list .pcard-metrics > div { display: flex; align-items: baseline; justify-content: flex-end; gap: 3px; min-width: 0; }
+.plist.view-list .pcard-metrics > div:nth-child(n+5) { display: none; }
+.plist.view-list .pcard-metrics b { font-size: calc(13px * var(--fs)); text-align: right; }
+@media (min-width: 760px) {
+  .plist.view-list .pcard-metrics { grid-template-columns: repeat(8, max-content); justify-content: end; gap: 2px 14px; }
+  .plist.view-list .pcard-metrics > div:nth-child(n+5) { display: flex; }
+  .plist.view-list .pcard-metrics b { width: 4.6em; }
+}
+.plist.view-list .pcard-metrics i { margin: 0; font-size: calc(10px * var(--fs)); order: -1; }
+.plist.view-list .pcard-more { grid-column: 1 / -1; }
 .mg-pick { flex: none; display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
 .mg-pick input { width: 20px; height: 20px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .sortbar {
-  display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 2px 2px;
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 2px 2px; align-items: center;
 }
+#btnView { margin-left: auto; }
 .sort-chip {
   flex: 0 0 auto; min-height: 32px; padding: 4px 12px; border-radius: 999px;
   background: #f3f6fa; color: var(--ink-2); font-size: calc(12.5px * var(--fs)); font-weight: 600;
@@ -996,6 +1029,7 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
       <button type="button" class="sort-chip" data-key="y7">7日</button>
       <button type="button" class="sort-chip" data-key="y1m">1月</button>
       <button type="button" class="sort-chip" data-key="y3m">3月</button>
+      <button type="button" class="sort-chip" id="btnView" aria-pressed="false">列表</button>
     </div>
   </div>
 </div>
@@ -2246,6 +2280,7 @@ window.CANDIDATES = [];
     editCode: null,
     // 「时间」按钮：显示/隐藏「抓取时间」「时间分解」两列（持久化）
     showTime: (localStorage.getItem("observer_show_time") || "") === "1",
+    view: localStorage.getItem("observer_view") === "list" ? "list" : "card",
     page: 1,
     pageSize: 20,
     pageCount: 1,
@@ -3637,8 +3672,15 @@ window.CANDIDATES = [];
     const held = state.heldOnly && HELD_CODES ? [...HELD_CODES].sort().join(",") : "";
     return [state.bank || "", state.q || "", state.starOnly ? 1 : 0, state.heldOnly ? 1 : 0, state.quotaFilter || "", held].join("\0");
   }
+  function applyView() {
+    const list = state.view === "list";
+    for (const el of [$("#plist"), $("#mgList")]) if (el) el.classList.toggle("view-list", list);
+    const btn = $("#btnView");
+    if (btn) { btn.textContent = list ? "卡片" : "列表"; btn.classList.toggle("on", list); btn.setAttribute("aria-pressed", list ? "true" : "false"); }
+  }
   function showList(rows, total) {
     const tbody = $("#plist");
+    applyView();
     state.rows = rows;
     state.listRows = rows;
     state.lastRefresh = Engine.lastRefresh();
@@ -3758,7 +3800,7 @@ window.CANDIDATES = [];
   /* ---------- 表头排序 ---------- */
   function markSortedHeader() {
     const arrow = state.order === "desc" ? " ↓" : " ↑";
-    $$("#sortBar .sort-chip").forEach(btn => {
+    $$("#sortBar .sort-chip[data-key]").forEach(btn => {
       const on = btn.dataset.key === state.sort;
       btn.classList.toggle("on", on);
       btn.textContent = btn.dataset.label + (on ? arrow : "");
@@ -6102,8 +6144,8 @@ window.CANDIDATES = [];
     renderTable();
   });
 
-  $$("#sortBar .sort-chip").forEach(th => { th.dataset.label = th.textContent; });
-  $$("#sortBar .sort-chip").forEach(th => th.addEventListener("click", () => {
+  $$("#sortBar .sort-chip[data-key]").forEach(th => { th.dataset.label = th.textContent; });
+  $$("#sortBar .sort-chip[data-key]").forEach(th => th.addEventListener("click", () => {
     const key = th.dataset.key;
     if (state.sort === key) { state.order = state.order === "desc" ? "asc" : "desc"; }
     else { state.sort = key; state.order = key === "name" ? "asc" : "desc"; }
@@ -6727,6 +6769,15 @@ window.CANDIDATES = [];
     try { localStorage.removeItem("observer_tocand"); } catch (e) {}
     bindConfirm();
     bindNotice();
+    applyView();
+    const viewBtn = $("#btnView");
+    if (viewBtn) viewBtn.addEventListener("click", () => {
+      state.view = state.view === "list" ? "card" : "list";
+      try { localStorage.setItem("observer_view", state.view); } catch (e) {}
+      applyView();
+      const mg = $("#mgList");
+      if (mg && mg.children.length) renderManage();
+    });
     // 「时间」按钮状态恢复：持久化为开 → 表格加 show-time、按钮置 active
     if (state.showTime) {
       const pt = document.getElementById("plist");
