@@ -995,10 +995,6 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
       <button type="button" class="sort-chip" data-key="y7">7日</button>
       <button type="button" class="sort-chip" data-key="y1m">1月</button>
       <button type="button" class="sort-chip" data-key="y3m">3月</button>
-      <button type="button" class="sort-chip" data-key="since">成立</button>
-      <button type="button" class="sort-chip" data-key="quota">额度</button>
-      <button type="button" class="sort-chip" data-key="heldAnn">持有</button>
-      <button type="button" class="sort-chip" data-key="navDate">净值日</button>
     </div>
   </div>
 </div>
@@ -1189,8 +1185,6 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
         <button type="button" class="sort-chip" data-mgkey="dailyWan">万收</button>
         <button type="button" class="sort-chip" data-mgkey="y7">7日</button>
         <button type="button" class="sort-chip" data-mgkey="y1m">1月</button>
-        <button type="button" class="sort-chip" data-mgkey="since">成立</button>
-        <button type="button" class="sort-chip" data-mgkey="quota">额度</button>
         <button type="button" class="sort-chip" data-mgkey="name">名称</button>
       </div>
       <main class="table-wrap" id="mgTableWrap">
@@ -5720,7 +5714,8 @@ window.CANDIDATES = [];
   }
 
   /* ---------- 主页列表批量刷新（灰色脚注行「刷新」按钮） ----------
-     - 按上次更新时间从旧到新排队；最近 3 小时更新过的不进队列；详情页刷新不受此限；
+     - 按上次更新时间从旧到新排队；「全部」视图里最近 3 小时更新过的不进队列，
+       选了单个银行、收藏或只看持有时全部重刷；详情页刷新不受此限；
      - 刷新期间列表不实时重渲染，只在进度条文案上推进；全部完成后重建一次列表；
      - 刷新期间点其它列排序：列表立即按新排序+已落盘的最新净值重渲染，但刷新队列
        保持原快照顺序继续（不受新排序影响）；
@@ -5999,8 +5994,10 @@ window.CANDIDATES = [];
     });
   }
 
-  // 列表刷新队列：最近 3 小时更新过的跳过；其余按上次更新时间从旧到新。从未更新的排最前。
-  function takeListRefresh(rows) {
+  // 列表刷新队列：按上次更新时间从旧到新，从未更新的排最前。
+  // 3 小时内已更新的产品只在「全部」视图跳过；选了单个银行、收藏或只看持有时全部重刷。
+  function takeListRefresh(rows, opt) {
+    const honorGap = !!(opt && opt.honorGap);
     const seen = new Set();
     const snap = [];
     let skipped = 0;
@@ -6008,7 +6005,7 @@ window.CANDIDATES = [];
       const code = (r.code || "").trim().toUpperCase();
       if (!code || seen.has(code)) continue;
       seen.add(code);
-      if (refreshedWithin3h(code)) { skipped++; continue; }
+      if (honorGap && refreshedWithin3h(code)) { skipped++; continue; }
       snap.push({ code, bank: r.bank, name: r.name, regCode: r.regCode || null, at: refreshedAtOf(code) });
     }
     snap.sort(byOldestRefresh);
@@ -6060,7 +6057,7 @@ window.CANDIDATES = [];
     const finish = () => { _refreshBusy = false; };
     // mode="nav"（主页右上刷新图标）只刷新净值、不碰产品信息；缺省则两者都刷
     const mode = (opts && opts.mode) || "";
-    const { snap, skipped } = takeListRefresh(Engine.products({ bank: "all" }));
+    const { snap, skipped } = takeListRefresh(Engine.products({ bank: "all" }), { honorGap: true });
     if (!snap.length) {
       finish();
       toast(skipped ? "最近 3 小时内已更新，列表不再重复刷新" : "数据已刷新");
