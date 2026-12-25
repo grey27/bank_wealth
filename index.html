@@ -970,7 +970,8 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
 <div class="hero">
   <div class="panel">
     <div class="filterbar">
-      <button class="filter-btn" id="btnHeld" type="button" aria-pressed="false">持有</button>
+      <button class="filter-btn" id="btnHoldings" type="button">持仓</button>
+      <button class="filter-btn" id="btnHeld" type="button" aria-pressed="false">只看持有</button>
       <button class="filter-btn" id="btnStar" type="button" aria-pressed="false">收藏</button>
       <label class="quota-filter">
         <select id="quotaFilter" aria-label="按额度筛选">
@@ -6290,6 +6291,8 @@ window.CANDIDATES = [];
     this.setAttribute("aria-pressed", state.starOnly ? "true" : "false");
     renderTable();
   });
+  const holdingsBtn = $("#btnHoldings");
+  if (holdingsBtn) holdingsBtn.addEventListener("click", () => { if (window.openHoldings) window.openHoldings(); });
   $("#btnHeld").addEventListener("click", async function () {
     if (!HELD_CODES && !HELD_FAILED) {
       toast("正在读取持仓…");
