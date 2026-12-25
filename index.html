@@ -723,7 +723,8 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
     max-width: 100%;
   }
   .foot .foot-btns button { min-height: 36px; padding: 6px 12px; }
-  #footMsg { flex: 1 1 140px; min-width: 0; text-align: left; line-height: 1.4; }
+  /* 底栏已改成纵向排列，flex-basis 会变成高度，不能再给状态文字留 140px */
+  #footMsg { flex: none; text-align: center; line-height: 1.4; }
   .drawer { padding: 0 8px calc(12px + env(safe-area-inset-bottom)); }
   .drawer-head { flex-wrap: wrap; padding: calc(8px + env(safe-area-inset-top)) 2px 8px; background: #6a5fd0; }
   .drawer-head h2 { order: -1; flex: 1 1 auto; text-align: left; font-size: calc(16px * var(--fs)); }
