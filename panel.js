@@ -77,6 +77,8 @@
     var desktop = window.matchMedia("(min-width: 760px)");
 
     function syncWidth() {
+      /* 管理页已改成卡片，内容不再超出屏幕宽度，底部横向滚动杆不再需要 */
+      if (!wrap.querySelector("table")) { dock.classList.remove("on"); return; }
       if (!desktop.matches || mask.classList.contains("hidden")) { dock.classList.remove("on"); return; }
       if (wrap.scrollWidth - wrap.clientWidth <= 1) { dock.classList.remove("on"); return; }
       dock.classList.add("on");

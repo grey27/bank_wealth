@@ -6,43 +6,54 @@
 <title>理财产品排行榜</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23e23b3b'/><path d='M50 12 Q60 40 88 50 Q60 60 50 88 Q40 60 12 50 Q40 40 50 12 Z' fill='white'/></svg>">
 <style>
-/* 理财产品一览表 —— 复刻观测站风格：紫色渐变 + 移动优先 */
+/* 理财产品一览 —— 手机优先的密集看板：浅底 + 海军蓝，数字用等宽 */
 :root {
   --fs: 1.01;  /* 全局字号倍率：1.01（1.5 →-30%→ 1.05 →-20%→ 0.84 →+20%→ 1.01）*/
-  --brand-1: #6a5fd0;
-  --brand-2: #8a5fb8;
-  --header-grad: linear-gradient(135deg, #7a6ee0 0%, #6a5fd0 45%, #9a5fb0 100%);
-  --hero-grad: linear-gradient(180deg, #6a5fd0 0%, #7d67b8 55%, #8f7aa0 100%);
-  --thead-grad: linear-gradient(180deg, #9b87ea 0%, #7a68d8 100%);
-  --blue: #1a6ae0;
-  --red: #e02b2b;
-  --green: #0a9c46;
-  --orange: #f5a623;
-  --row-alt: #f3f1fb;
-  --card-shadow: 0 6px 24px rgba(60, 50, 140, .18);
-  --topbar-h: 54px;                  /* 顶栏高度：10px padding ×2 + 34px 内容（桌面端吸顶偏移用） */
-  --foot-h: 32px;                    /* 状态条高度（桌面端吸附行高度用） */
+  --brand-1: #0f2744;
+  --brand-2: #1e3a5f;
+  --header-grad: #0f2744;
+  --hero-grad: #eef2f6;
+  --thead-grad: #14304f;
+  --blue: #1554c8;
+  --red: #d1242f;
+  --green: #0a7a3a;
+  --orange: #b86e00;
+  --row-alt: #f4f7fb;
+  --card-shadow: 0 1px 2px rgba(15, 39, 68, .06);
+  --ink: #12263f;
+  --ink-2: #52657a;
+  --line: #e3e9f0;
+  --num: "SF Mono", ui-monospace, "PingFang SC", Menlo, Consolas, monospace;
+  --topbar-h: 52px;
+  --foot-h: 44px;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; }
 /* 纵向 flex：顶栏 + 筛选区固定高度，产品列表吃掉剩余空间一直铺到屏幕底部 */
 body {
   font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-  background: #efeef8; color: #333;
+  background: #eef2f6; color: var(--ink);
   padding-bottom: env(safe-area-inset-bottom);
   display: flex; flex-direction: column;
   height: 100dvh;                    /* 移动端按可视高度算，不受地址栏伸缩影响 */
+  touch-action: manipulation;
 }
 button { font-family: inherit; border: none; background: none; cursor: pointer; }
+button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 2px solid var(--blue); outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
 .hidden { display: none !important; }
 
 /* ---------- 顶栏 ---------- */
 .topbar {
   position: sticky; top: 0; z-index: 50;
   display: flex; align-items: center; gap: 10px;
-  padding: 10px 14px; color: #fff;
+  padding: calc(8px + env(safe-area-inset-top)) 14px 8px; color: #fff;
   background: var(--header-grad);
-  box-shadow: 0 2px 10px rgba(70, 60, 160, .35);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .25);
 }
 .topbar-title { flex: 1; min-width: 0; text-align: center; font-size: calc(17px * var(--fs)); font-weight: 600; letter-spacing: .5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar-title .plus { font-weight: 300; margin-right: 2px; }
@@ -68,11 +79,12 @@ button { font-family: inherit; border: none; background: none; cursor: pointer; 
 /* ---------- 渐变区 + 白卡 ---------- */
 .hero {
   background: var(--hero-grad);
-  padding: 14px 12px 6px;
+  padding: 8px 10px 0;
 }
 .panel {
-  background: #fff; border-radius: 16px;
-  padding: 12px 12px 10px; box-shadow: var(--card-shadow);
+  background: #fff; border-radius: 14px;
+  padding: 10px 10px 8px; box-shadow: var(--card-shadow);
+  border: 1px solid var(--line);
 }
 .panel-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
 .quota-filter { display: inline-flex; align-items: center; gap: 6px; color: #555; font-size: calc(13px * var(--fs)); }
@@ -115,33 +127,26 @@ button { font-family: inherit; border: none; background: none; cursor: pointer; 
 
 .bank-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 2px 8px; }
 .bank-chip {
-  flex: 0 0 auto; padding: 7px 16px; border-radius: 999px;
-  font-size: calc(14px * var(--fs) * 0.95); font-weight: 500; color: #444;
-  background: #fff; border: 1px solid #e2e4f0; transition: all .15s;
+  flex: 0 0 auto; min-height: 36px; padding: 6px 14px; border-radius: 999px;
+  font-size: calc(13.5px * var(--fs)); font-weight: 500; color: var(--ink);
+  background: #fff; border: 1px solid var(--line); transition: background .15s, color .15s;
 }
-.bank-chip.active { background: #1e6fff; border-color: #1e6fff; color: #fff; font-weight: 600; }
+.bank-chip:active { background: #e7eef8; }
+.bank-chip.active { background: var(--brand-1); border-color: var(--brand-1); color: #fff; font-weight: 600; }
 .bank-chip .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
 
-/* 手机 / 平板：25 家银行保持一行，手指左右滑动查看（桌面宽度富裕，仍自动换行） */
-@media (max-width: 1024px), (pointer: coarse) {
-  .bank-row {
-    flex-wrap: nowrap;
-    overflow-x: auto; overflow-y: hidden;
-    -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
-    scrollbar-width: none; -ms-overflow-style: none;
-    padding-bottom: 10px;
-  }
-  .bank-row::-webkit-scrollbar { display: none; }
-}
+/* 银行筛选全部换行显示：手机上不再出现需要左右滑动的区域 */
+.bank-row { flex-wrap: wrap; }
 
 
-/* ---------- 表格 ---------- */
-/* 产品列表卡片：满屏宽度，左右不再留白 */
+/* ---------- 产品列表 ---------- */
+/* 手机优先：卡片列表铺满剩余高度，只纵向滚动，绝不横向溢出 */
 .table-wrap {
-  margin: 0; border-radius: 0; overflow: auto; background: #fff;
-  box-shadow: 0 -2px 12px rgba(60, 50, 140, .10);
-  flex: 1 1 auto; min-height: 160px;   /* 铺满剩余高度，列表在卡片内部滚动 */
+  margin: 0; border-radius: 0; overflow: auto; background: transparent;
+  flex: 1 1 auto; min-height: 160px;
+  overflow-x: hidden; overscroll-behavior-y: contain;
 }
+/* 主列表已改成卡片（.plist）。下面这套宽表规则只留给产品管理页 #mgTable */
 .ptable { border-collapse: separate; border-spacing: 0; min-width: 100%; white-space: nowrap; }
 .ptable th, .ptable td { padding: 5px 12px; font-size: calc(13.5px * var(--fs)); text-align: center; }  /* 行间距 -30%：纵向内边距 11px→5px */
 .ptable tbody td { height: auto; min-height: calc(31px * var(--fs)); }  /* 短名称保持原行高；长名称换行后行高跟着长 */
@@ -198,30 +203,30 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
 .col-navsrc { min-width: calc(78px * var(--fs)); }
 .col-fetch { min-width: calc(112px * var(--fs)); font-variant-numeric: tabular-nums; color: #6b6b75; white-space: nowrap; }
 .col-breakdown { min-width: calc(150px * var(--fs)); font-size: .8em; color: #5b5b63; white-space: normal; line-height: 1.32; vertical-align: top; }
-.col-breakdown .bk-item { display: flex; gap: 4px; align-items: baseline; }
-.col-breakdown .bk-i { flex: none; width: 1.15em; color: #9a9aa3; font-variant-numeric: tabular-nums; }
-.col-breakdown .bk-sec { color: #2b6cb0; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.col-breakdown .bk-sub { padding-left: 1.15em; }
-.col-breakdown .bk-sub span:nth-child(2) { color: #8a8a92; }
-.col-breakdown .bk-sub .bk-sec { color: #7a93b5; font-weight: 500; }
-.col-breakdown .bk-total span:nth-child(2) { font-weight: 700; color: #3a3a40; }
-.col-breakdown .bk-total .bk-sec { color: #1d4f8a; font-weight: 700; }
+.col-breakdown .bk-item, .pcard-more .bk-item { display: flex; gap: 4px; align-items: baseline; }
+.col-breakdown .bk-i, .pcard-more .bk-i { flex: none; width: 1.15em; color: #9a9aa3; font-variant-numeric: tabular-nums; }
+.col-breakdown .bk-sec, .pcard-more .bk-sec { color: #2b6cb0; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.col-breakdown .bk-sub, .pcard-more .bk-sub { padding-left: 1.15em; }
+.col-breakdown .bk-sub span:nth-child(2), .pcard-more .bk-sub span:nth-child(2) { color: #8a8a92; }
+.col-breakdown .bk-sub .bk-sec, .pcard-more .bk-sub .bk-sec { color: #7a93b5; font-weight: 500; }
+.col-breakdown .bk-total span:nth-child(2), .pcard-more .bk-total span:nth-child(2) { font-weight: 700; color: #3a3a40; }
+.col-breakdown .bk-total .bk-sec, .pcard-more .bk-total .bk-sec { color: #1d4f8a; font-weight: 700; }
 /* 子项「未抓到」标记（如 cw./prod/wechatSearch 429 / 零命中）：红色醒目 */
-.col-breakdown .bk-miss { color: var(--red); font-weight: 600; }
+.col-breakdown .bk-miss, .pcard-more .bk-miss { color: var(--red); font-weight: 600; }
 /* 上游非 2xx 但后续重试成功（xpl 常见 503→200）：橙色弱提示，区分「真失败」 */
-.col-breakdown .bk-retry { color: var(--orange); font-weight: 600; }
+.col-breakdown .bk-retry, .pcard-more .bk-retry { color: var(--orange); font-weight: 600; }
 /* 0ms + 命中 = 进程内缓存（中国理财网 xpl 10 分钟缓存最常见）：标「缓存」，
    区别于「0ms 但 note=null」的真·无数据。冷抓一次后 10 分钟内再刷即此态。 */
-.col-breakdown .bk-cache { color: #7a68d8; font-weight: 600; }
+.col-breakdown .bk-cache, .pcard-more .bk-cache { color: #7a68d8; font-weight: 600; }
 /* 业绩比较基准可能是一整段监管披露原文（本次实测达 455 字），在窄列里会被 break-all
    折成 50+ 行，把整行撑到 800px+ —— 表格行高由最高格决定，于是「时间分解」格被强行拉高、
    内容只占顶部一小条，下方全是空白（用户报告的「时间分解空白占格」的真凶，与 breakdownHtml 无关）。
    三重保险：① 内容剪短到 ≤150 字（trimBenchmark）；② 列宽加宽到 30 字（150 字 ≤5 行）；
    ③ 仍给高度上限 + 内部滚动兜底，title 悬浮看全文。 */
 .ptable td.col-bench .bench-wrap { max-height: 6.5em; overflow-y: auto; }
-.col-breakdown .bk-complete { color: #1a7f37; font-weight: 600; }
+.col-breakdown .bk-complete, .pcard-more .bk-complete { color: #1a7f37; font-weight: 600; }
 /* 时间分解过长时限制列高、内部滚动，避免单个产品占满整屏（2026-10-29） */
-.col-breakdown .bk-wrap { max-height: 16em; overflow-y: auto; }
+.col-breakdown .bk-wrap, .pcard-more .bk-wrap { max-height: 16em; overflow-y: auto; }
 /* 抓取时间 / 时间分解 / 业绩比较基准 / 登记编码 / 持有期 / 风险 / 成立日期 七列：
    默认隐藏，点「时间」按钮（给 .ptable 加 show-time）才显示。
    （2026-10-14：业绩比较基准并入；2026-10-15：登记编码/持有期/风险/成立日期 四列并入，用户要求） */
@@ -273,21 +278,74 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
   background: #fff; color: #3a3558; font-size: inherit;
 }
 .pager button:disabled { opacity: .4; }
+/* ---------- 主列表：产品卡片（手机一屏扫完，不横向滚动） ---------- */
+.plist { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px 10px 12px; align-items: start; }
+@media (min-width: 760px) { .plist { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1180px) { .plist { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.pcard {
+  background: #fff; border: 1px solid var(--line); border-radius: 12px;
+  padding: 10px 12px 8px; box-shadow: var(--card-shadow);
+}
+.pcard:active { background: #f7faff; }
+.pcard-top { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.pcard-name {
+  flex: 1; min-width: 0; text-align: left; color: var(--ink);
+  font-size: calc(15px * var(--fs)); font-weight: 650; line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.pcard-name .name-star { color: var(--orange); margin-left: 3px; font-size: calc(12px * var(--fs)); }
+.pcard-name .name-bank { display: block; margin-top: 2px; font-size: calc(11.5px * var(--fs)); color: var(--ink-2); font-weight: 500; line-height: 1.3; }
+.pcard-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; max-width: 46%; }
+.pcard-side .quota-tag { margin-left: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.pcard-date { font-family: var(--num); font-size: calc(11px * var(--fs)); color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pcard-date .stale-badge { position: static; margin-left: 4px; }
+.pcard-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.pcard-tags .risk-badge, .pcard-tags .demo-badge, .pcard-tags .manual-badge, .pcard-tags .src-badge { position: static; }
+.pcard-metrics {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line);
+}
+.pcard-metrics b {
+  display: block; font-family: var(--num); font-weight: 650; font-size: calc(14px * var(--fs));
+  font-variant-numeric: tabular-nums; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pcard-metrics i { display: block; font-style: normal; font-size: calc(10.5px * var(--fs)); color: var(--ink-2); margin-top: 1px; }
+.pcard-more {
+  display: none; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line);
+  font-size: calc(12px * var(--fs)); color: var(--ink-2); line-height: 1.55;
+}
+.pcard-more p { display: flex; gap: 8px; min-width: 0; }
+.pcard-more p span:first-child { flex: none; color: #8aa; width: 4.5em; }
+.pcard-more p span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.plist.show-time .pcard-more { display: block; }
+.mg-pick { flex: none; display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+.mg-pick input { width: 20px; height: 20px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.sortbar {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 2px 2px;
+}
+.sort-chip {
+  flex: 0 0 auto; min-height: 32px; padding: 4px 12px; border-radius: 999px;
+  background: #f3f6fa; color: var(--ink-2); font-size: calc(12.5px * var(--fs)); font-weight: 600;
+  border: 1px solid transparent;
+}
+.sort-chip.on { background: #e7f0ff; color: var(--blue); border-color: #c9ddff; }
+
 /* 提示已移到产品列表卡片上方 */
-.foot { position: relative; display: flex; align-items: center; justify-content: center; text-align: center; color: #98959f; font-size: calc(12px * var(--fs)); padding: 2px 12px 8px; }
+.foot { position: relative; display: flex; flex-direction: column; align-items: stretch; text-align: center; color: #8b97a6; font-size: calc(12px * var(--fs)); padding: 6px 10px; gap: 4px; background: #eef2f6; }
 /* ---- 状态条左侧按钮组（刷新 / 时间）2026-10-14 改造 ----
    ① 蓝底白字：原来是白底描边 + 深灰字，现统一为 #1e6fff 蓝底白字（与 .bank-chip.active 同色）。
    ② 间距修复：原来两个按钮各自 position:absolute + 硬编码 left:12px / left:74px，
       两按钮间距被写死成 62px；4K / 高 DPI 下中文渲染变宽，第一个按钮就顶到第二个身上了。
       现在改成 flex 行 + gap:1em —— 1em 正好等于 1 个中文字宽度，与 DPI、字体回退、浏览器缩放全部无关。 */
-.foot .foot-btns { position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
-                   display: flex; align-items: center; gap: 1em;   /* ← 间隔 = 1 个中文字宽度 */
-                   font-size: calc(12px * var(--fs)); }
-.foot .foot-btns button { position: static; left: auto; top: auto; transform: none;
-                          border: 1px solid #1e6fff; background: #1e6fff; color: #fff;
-                          border-radius: 999px; padding: 2px 14px;
-                          font-size: calc(12px * var(--fs)); font-weight: 700; letter-spacing: 1px;
-                          cursor: pointer; line-height: 1.5; white-space: nowrap; }
+.foot .foot-btns { position: static; left: auto; top: auto; transform: none;
+                   display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px;
+                   font-size: calc(12px * var(--fs)); max-width: 100%; }
+.foot .foot-btns button { position: static; left: auto; top: auto; transform: none; flex: 0 0 auto;
+                          border: 1px solid var(--brand-1); background: var(--brand-1); color: #fff;
+                          border-radius: 999px; padding: 5px 12px; min-height: 32px;
+                          font-size: calc(12px * var(--fs)); font-weight: 650; letter-spacing: 0;
+                          cursor: pointer; line-height: 1.4; white-space: nowrap; }
 .foot .foot-btns button:hover { background: #1560d8; border-color: #1560d8; color: #fff; }
 .foot .foot-btns button:active { background: #0f4bb0; border-color: #0f4bb0; }
 /* 「时间」按钮的选中态：仍是蓝底白字，用内描白圈区分（不换底色，避免破坏“蓝底白字”约定） */
@@ -305,10 +363,13 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
   background: var(--hero-grad); padding: 0 10px 16px;
 }
 .drawer-head {
-  display: flex; align-items: center; gap: 8px; color: #fff;
-  padding: 12px 6px 10px; position: sticky; top: 0; z-index: 5;
-  background: linear-gradient(180deg, #6a5fd0 60%, rgba(106, 95, 208, 0));
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--ink);
+  padding: calc(10px + env(safe-area-inset-top)) 6px 10px; position: sticky; top: 0; z-index: 5;
+  background: #eef2f6;
 }
+.drawer-head h2 { color: var(--ink); }
+.drawer-actions { flex-basis: 100%; display: flex; flex-wrap: wrap; }
+.drawer .pill { background: var(--brand-1); min-height: 44px; }
 .drawer-head h2 { flex: 1; text-align: center; font-size: calc(17px * var(--fs)); }
 .drawer-actions { display: flex; gap: 8px; }
 .pill {
@@ -339,7 +400,11 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
 .card-title .red-date { color: var(--red); font-size: calc(13px * var(--fs)); font-weight: 600; margin-left: 4px; }
 /* auto-fit：宽度够就一行排下（横屏 / 电脑 8 项一行），不够自动换行 */
 .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(60px * var(--fs)), 1fr)); gap: 8px; padding-top: 12px; }
-@media (max-width: 520px) { .metric-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 520px) {
+  .metric-grid { grid-template-columns: repeat(2, 1fr); }
+  .pcard-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pcard-metrics b { font-size: calc(13px * var(--fs)); }
+}
 .metric { background: #f6f7fc; border-radius: 10px; padding: 9px 4px; text-align: center; }
 .metric i { display: block; font-style: normal; font-size: calc(11.5px * var(--fs)); color: #888; margin-bottom: 3px; }
 .metric b { font-size: calc(15px * var(--fs)); color: #444; }
@@ -428,7 +493,7 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
 }
 .hold-head {
   flex: none; display: flex; align-items: center; gap: 8px; color: #fff;
-  padding: 12px 12px 10px; background: #6a5fd0;
+  padding: calc(10px + env(safe-area-inset-top)) 12px 10px; background: var(--brand-1);
 }
 .hold-head h2 { flex: 1; text-align: center; font-size: calc(17px * var(--fs)); font-weight: 600; }
 .hold-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 12px 28px; }
@@ -693,8 +758,8 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
 .btn-mini:disabled { opacity: .5; cursor: not-allowed; }
 .col-check { width: 34px; min-width: 34px; text-align: center; padding-left: 6px; padding-right: 6px; }
 .mg-toolbar { flex: 0 0 auto; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 9px 12px; border-bottom: 1px solid #f0f0f6; background: #fafbff; }
-.mg-toolbar .mg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.mg-toolbar .mg-note { flex: 1 1 140px; min-width: 0; color: #999; font-size: calc(11.5px * var(--fs)); line-height: 1.5; }
+.mg-toolbar .mg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 100%; min-width: 0; }
+.mg-toolbar .mg-note { flex: 1 1 100%; min-width: 0; color: #999; font-size: calc(11.5px * var(--fs)); line-height: 1.5; }
 .mg-toolbar .sel-count { margin-left: auto; color: #888; font-size: calc(12px * var(--fs)); white-space: nowrap; }
 #confirmMask { z-index: 400; }
 #notFoundMask { z-index: 410; }
@@ -762,8 +827,8 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
   html::-webkit-scrollbar-track { background: #ffffff; box-shadow: inset 1px 0 0 #ded8f2; }
   html::-webkit-scrollbar-thumb { background: #7a68d8; border-radius: 8px; border: 3px solid #ffffff; }
   html::-webkit-scrollbar-thumb:hover { background: #5f4fc4; }
-  /* ② 产品列表卡片：高度 = 一屏 − 顶栏 − 状态条。这样整页总高度正好 = 一屏 + 银行卡片高度 */
-  #tableWrap { flex: 0 0 auto; height: calc(100dvh - var(--topbar-h) - var(--foot-h)); min-height: 160px; max-height: none; overflow: auto; }
+  /* ② 产品列表：卡片列表吃掉剩余高度，只纵向滚动（主列表不再横向溢出，#hDock 已停用） */
+  #tableWrap { flex: 1 1 auto; height: auto; min-height: 160px; max-height: none; overflow-y: auto; overflow-x: hidden; }
   /* ②.5 当窗口底部横向杆 #hDock 弹出（有横向滚动）时，给卡片滚动区补 15px 底部内边距：
      #hDock 是 position:fixed bottom:0 height:15px 的浮层（z-index 45），会盖住卡片最底部 15px。
      把全局纵杆拉到最底时卡片底边正好贴视口底，最后一行底部 15px 会被 #hDock 压住 →「只显示半行」。
@@ -819,7 +884,7 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
   #hDock::-webkit-scrollbar-thumb:hover { background: #7a68d8; }
   /* 状态条（刷新/时间按钮 + 动态提示）：固定 32px，不参与 flex 收缩
      （body 是 100dvh 弹性列，不加 flex:0 0 auto 会被列表挤扁） */
-  #footTip { flex: 0 0 auto; background: #efeef8; height: var(--foot-h); padding: 0 12px; }
+  #footTip { flex: 0 0 auto; background: #eef2f6; height: auto; min-height: var(--foot-h); padding: 6px 12px; }
 }
 
 /* ---------- 桌面端（≥1025px）：不再另设规则 ----------
@@ -862,7 +927,7 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
 .menu-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: calc(10px + env(safe-area-inset-top)) 14px 12px;
-  background: var(--header-grad); color: #fff;
+  background: var(--brand-1); color: #fff;
 }
 .menu-head h3 { font-size: calc(17px * var(--fs)); font-weight: 600; }
 .menu-head .icon-btn { color: #fff; background: rgba(255, 255, 255, .16); }
@@ -941,38 +1006,23 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
       <input id="searchInput" type="search" placeholder="搜索产品名称 / 代码 / 管理人…">
     </div>
     <div class="bank-row" id="bankRow"></div>
+    <div class="sortbar" id="sortBar" role="toolbar" aria-label="排序">
+      <button type="button" class="sort-chip" data-key="dailyWan">万收</button>
+      <button type="button" class="sort-chip" data-key="y7">7日</button>
+      <button type="button" class="sort-chip" data-key="y1m">1月</button>
+      <button type="button" class="sort-chip" data-key="y3m">3月</button>
+      <button type="button" class="sort-chip" data-key="since">成立</button>
+      <button type="button" class="sort-chip" data-key="quota">额度</button>
+      <button type="button" class="sort-chip" data-key="heldAnn">持有</button>
+      <button type="button" class="sort-chip" data-key="navDate">净值日</button>
+    </div>
   </div>
 </div>
 
-<footer class="foot" id="footTip"><span class="foot-btns"><button id="btnRefreshNav" type="button" title="重新抓取当前银行产品的净值（工行同时刷新剩余额度；不抓产品信息）">刷净值</button><button id="btnRefreshQuota" type="button" title="只重新抓取当前银行产品的剩余可购额度（不动净值、不动产品信息）">刷额度</button><button id="btnRefreshInfo" type="button" title="只重新抓取当前银行产品的静态信息（最短持有/风险/成立日期/登记编码）">刷信息</button><button id="btnToggleTime" type="button" title="显示 / 隐藏 抓取时间、时间分解、业绩比较基准、登记编码、持有期、风险、成立日期列">时间</button></span><span id="footMsg">数据加载中…</span></footer>
+<footer class="foot" id="footTip"><span class="foot-btns"><button id="btnRefreshNav" type="button" title="重新抓取当前银行产品的净值（工行同时刷新剩余额度；不抓产品信息）">刷净值</button><button id="btnRefreshQuota" type="button" title="只重新抓取当前银行产品的剩余可购额度（不动净值、不动产品信息）">刷额度</button><button id="btnRefreshInfo" type="button" title="只重新抓取当前银行产品的静态信息（最短持有/风险/成立日期/登记编码）">刷信息</button><button id="btnToggleTime" type="button" title="展开 / 收起每张卡片上的登记编码、持有期、基准、抓取时间和时间分解">明细</button></span><span id="footMsg">数据加载中…</span></footer>
 
 <main class="table-wrap" id="tableWrap">
-  <table class="ptable" id="ptable">
-    <thead>
-      <tr>
-        <th class="col-name" data-key="name">名称</th>
-        <th data-key="navDate">净值日</th>
-        <th class="col-fetch" data-key="fetchDur">抓取时间</th>
-        <th class="col-breakdown">时间分解</th>
-        <th class="col-reg" data-key="regCode">登记编码</th>
-        <th class="col-hold" data-key="holdDays">持有期</th>
-        <th class="col-risk" data-key="risk">风险</th>
-        <th class="col-est" data-key="established">成立日期</th>
-        <th class="col-bench" data-key="benchmark">业绩比较基准</th>
-        <th data-key="dailyWan">万收</th>
-        <th data-key="y7">7日年化</th>
-        <th data-key="y14">14日年化</th>
-        <th data-key="y1m">1月年化</th>
-        <th data-key="y3m">3月年化</th>
-        <th data-key="since">成立年化</th>
-        <th data-key="navVia">刷新来源</th>
-        <th class="col-quota" data-key="quota">额度</th>
-        <th class="col-heldann" data-key="heldAnn">持有年化率</th>
-        <th data-key="zeroDays30">月0/-</th>
-      </tr>
-    </thead>
-    <tbody id="tbody"></tbody>
-  </table>
+  <div class="plist" id="plist"></div>
   <div class="empty hidden" id="emptyTip">没有符合条件的产品</div>
   <nav class="pager" id="pager" hidden>
     <button type="button" id="pagePrev">上一页</button>
@@ -1151,26 +1201,16 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
         </div>
       </div>
       <div class="mg-toolbar" id="mgToolbar"></div>
+      <div class="sortbar" id="mgSortBar" role="toolbar" aria-label="管理排序" style="padding:0 10px">
+        <button type="button" class="sort-chip" data-mgkey="dailyWan">万收</button>
+        <button type="button" class="sort-chip" data-mgkey="y7">7日</button>
+        <button type="button" class="sort-chip" data-mgkey="y1m">1月</button>
+        <button type="button" class="sort-chip" data-mgkey="since">成立</button>
+        <button type="button" class="sort-chip" data-mgkey="quota">额度</button>
+        <button type="button" class="sort-chip" data-mgkey="name">名称</button>
+      </div>
       <main class="table-wrap" id="mgTableWrap">
-      <table class="ptable" id="mgTable">
-        <thead>
-          <tr>
-            <th class="col-check"><input type="checkbox" id="mgCheckAll" title="全选 / 取消全选"></th>
-            <th class="col-name" data-mgkey="name">名称</th>
-            <th data-mgkey="navDate">净值日</th>
-            <th data-mgkey="dailyWan">万收</th>
-            <th data-mgkey="y7">7日年化</th>
-            <th data-mgkey="y14">14日年化</th>
-            <th data-mgkey="y1m">1月年化</th>
-            <th data-mgkey="y3m">3月年化</th>
-            <th data-mgkey="since">成立年化</th>
-            <th class="col-quota" data-mgkey="quota">额度</th>
-            <th class="col-heldann" data-mgkey="heldAnn">持有年化率</th>
-            <th data-mgkey="zeroDays30">月0/-</th>
-          </tr>
-        </thead>
-        <tbody id="mgList"></tbody>
-      </table>
+      <div class="plist" id="mgList"></div>
       <div class="empty hidden" id="mgEmpty"></div>
     </main>
     </div>
@@ -3531,51 +3571,52 @@ window.CANDIDATES = [];
                    : r.source === "manual" ? `<span class="manual-badge">手填</span>` : "";
     // 已持仓产品的 R1/R2/R3 角标改为「$」（R4/R5 维持原风险等级）
     const riskTag = (isCodeHeld(r.code) && /^R[123]$/.test(r.risk || ""))
-      ? `<span class="risk-badge hold-badge" title="已持仓">$</span>`
+      ? `<span class="risk-badge hold-badge" title="已持仓">已持仓</span>`
       : (/^R[1-5]$/.test(r.risk || "") ? `<span class="risk-badge ${r.risk.toLowerCase()}">${r.risk}</span>` : "");
-    const extra = "";
     const bankLabel = (state.starOnly || state.heldOnly || state.bank === "all") ? `<span class="name-bank">${escapeHtml(bankName(r.bank))}</span>` : "";
-    const navSrcCell = (state.srcRefreshing && state.srcRefreshing.has((r.code || "").toUpperCase()))
+    const refreshing = state.srcRefreshing && state.srcRefreshing.has((r.code || "").toUpperCase());
+    const navSrcCell = refreshing
       ? "" /* 本轮刷新中：先清除来源显示，抓到后由本轮结束重绘恢复 */
       : (isFetchFailed(r.code) ? '<span class="src-badge src-fail">未抓到</span>' : (() => {
           const _s = refreshSourceOf(r);
           return `<span class="src-badge ${_s.cls}"${_s.title ? ` title="${escapeHtml(_s.title)}"` : ""}>${escapeHtml(_s.label)}${_s.extra ? `<i class="src-extra"> ＋${escapeHtml(_s.extra)}</i>` : ""}</span>`;
         })());
-    const quotaCell = (state.srcRefreshing && state.srcRefreshing.has((r.code || "").toUpperCase()))
+    const quotaCell = refreshing
       ? "" /* 本轮刷新中：先清除额度显示，抓到后由本轮结束重绘恢复（与「刷新来源」列一致） */
       : quotaCellHtml(r);
-    return `<tr data-code="${r.code}">
-      <td class="cell-name"><span class="name-wrap"><a class="name-link" href="javascript:void(0)">${r.name}</a>${riskTag}${bankLabel}</span>${star}${demoTag}${extra}</td>
-      <td><span class="nav-date">${fmt.date(r.navDate)}${badge}</span></td>
-      <td class="col-fetch">${fmtFetchDur(fetchDurOf(r.code))}</td>
-      <td class="col-breakdown"><div class="bk-wrap">${breakdownHtml(r.code)}</div></td>
-      <td class="col-reg">${r.regCode ? escapeHtml(r.regCode) : '<span class="val-zero">--</span>'}</td>
-      <td class="col-hold">${r.holdDays != null ? r.holdDays + "天" : '<span class="val-zero">--</span>'}</td>
-      <td class="col-risk">${/^R[1-5]$/.test(r.risk || "") ? r.risk : '<span class="val-zero">--</span>'}</td>
-      <td class="col-est">${r.established ? escapeHtml(r.established) : '<span class="val-zero">--</span>'}</td>
-      <td class="col-bench">${(() => {
-        const _full = (r.benchmarkFull || r.benchmark || "");
-        const _short = trimBenchmark(_full);
-        if (!_short) return '<span class="val-zero">--</span>';
-        const _tip = _short !== _full ? ` title="${escapeHtml(_full)}"` : "";
-        return `<div class="bench-wrap"${_tip}>${escapeHtml(_short)}</div>`;
-      })()}</td>
-      <td>${fmt.wan(r.dailyWan)}</td>
-      <td>${fmt.pct(r.y7)}</td>
-      <td>${fmt.pct(r.y14)}</td>
-      <td>${fmt.pct(r.y1m)}</td>
-      <td>${fmt.pct(r.y3m)}</td>
-      <td>${fmt.pct(r.since)}</td>
-      <td class="col-navsrc">${navSrcCell}</td>
-      <td class="col-quota">${quotaCell}</td>
-      <td class="col-heldann"${r.heldAnn ? ` title="份额加权整体持仓年化｜总收益 ${r.heldAnn.totalRetPct}%｜加权持有 ${r.heldAnn.avgDays} 天｜起点 ${r.heldAnn.startDate}"` : ""}>${r.heldAnn ? fmt.pct(r.heldAnn.ann) : '<span class="val-zero">--</span>'}</td>
-      <td>${r.zeroDays30}/${r.negDays30}</td>
-    </tr>`;
+    const benchFull = r.benchmarkFull || r.benchmark || "";
+    const benchShort = trimBenchmark(benchFull);
+    const heldTip = r.heldAnn ? ` title="份额加权整体持仓年化｜总收益 ${r.heldAnn.totalRetPct}%｜加权持有 ${r.heldAnn.avgDays} 天｜起点 ${r.heldAnn.startDate}"` : "";
+    const metric = (label, html, attrs) => `<div${attrs || ""}><b>${html}</b><i>${label}</i></div>`;
+    return `<article class="pcard" data-code="${r.code}">
+      <div class="pcard-top">
+        <button type="button" class="pcard-name">${escapeHtml(r.name)}${star}${bankLabel}</button>
+        <div class="pcard-side">${quotaCell}<span class="pcard-date">${fmt.date(r.navDate)}${badge}</span></div>
+      </div>
+      <div class="pcard-tags">${riskTag}${demoTag}${navSrcCell}</div>
+      <div class="pcard-metrics">
+        ${metric("万收", fmt.wan(r.dailyWan))}
+        ${metric("7日", fmt.pct(r.y7))}
+        ${metric("1月", fmt.pct(r.y1m))}
+        ${metric("3月", fmt.pct(r.y3m))}
+        ${metric("成立", fmt.pct(r.since))}
+        ${metric("持有", r.heldAnn ? fmt.pct(r.heldAnn.ann) : '<span class="val-zero">--</span>', heldTip)}
+        ${metric("14日", fmt.pct(r.y14))}
+        ${metric("月0/-", `${r.zeroDays30}/${r.negDays30}`)}
+      </div>
+      <div class="pcard-more">
+        <p><span>登记编码</span><span>${r.regCode ? escapeHtml(r.regCode) : "--"}</span></p>
+        <p><span>持有期</span><span>${r.holdDays != null ? r.holdDays + "天" : "--"}</span></p>
+        <p><span>成立日期</span><span>${r.established ? escapeHtml(r.established) : "--"}</span></p>
+        <p><span>业绩基准</span><span>${benchShort ? escapeHtml(benchShort) : "--"}</span></p>
+        <p><span>抓取时间</span><span>${fmtFetchDur(fetchDurOf(r.code))}</span></p>
+        <div class="bk-wrap">${breakdownHtml(r.code)}</div>
+      </div>
+    </article>`;
   }
 
   /* ---------- 表格 ---------- */
   function applyStarModeUI() {
-    const table = $("#ptable"); if (table) table.classList.toggle("star-rows", state.starOnly || state.heldOnly || state.bank === "all");
     const hero = document.querySelector(".hero"); if (hero) {
       hero.classList.toggle("star-hidden", state.starOnly);
       hero.classList.toggle("held-hidden", state.heldOnly);
@@ -3617,7 +3658,7 @@ window.CANDIDATES = [];
     return [state.bank || "", state.q || "", state.starOnly ? 1 : 0, state.heldOnly ? 1 : 0, state.quotaFilter || "", held].join("\0");
   }
   function showList(rows, total) {
-    const tbody = $("#tbody");
+    const tbody = $("#plist");
     state.rows = rows;
     state.listRows = rows;
     state.lastRefresh = Engine.lastRefresh();
@@ -3652,7 +3693,7 @@ window.CANDIDATES = [];
   }
   function showListError(why) {
     setFootMsg("产品列表加载失败：" + why);
-    const tbody = $("#tbody");
+    const tbody = $("#plist");
     if (!tbody || tbody.children.length) return;
     tbody.innerHTML = "";
     $("#emptyTip").classList.remove("hidden");
@@ -3660,7 +3701,6 @@ window.CANDIDATES = [];
   }
   async function renderTable(opt) {
     if (!SERVER_SORT.has(state.sort || "dailyWan")) return renderRankedTable(opt);
-    const tbody = $("#tbody");
     applyStarModeUI();
     const req = ++_listReq;
     let data = null;
@@ -3737,15 +3777,12 @@ window.CANDIDATES = [];
 
   /* ---------- 表头排序 ---------- */
   function markSortedHeader() {
-    $$(".ptable thead th").forEach(th => {
-      th.classList.toggle("sorted", th.dataset.key === state.sort);
-      th.querySelectorAll(".arr").forEach(a => a.remove());
-      if (th.dataset.key) {
-        const arr = document.createElement("span");
-        arr.className = "arr";
-        arr.textContent = th.dataset.key === state.sort ? (state.order === "desc" ? "↓" : "↑") : "";
-        th.appendChild(arr);
-      }
+    const arrow = state.order === "desc" ? " ↓" : " ↑";
+    $$("#sortBar .sort-chip").forEach(btn => {
+      const on = btn.dataset.key === state.sort;
+      btn.classList.toggle("on", on);
+      btn.textContent = btn.dataset.label + (on ? arrow : "");
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
     });
   }
 
@@ -4187,20 +4224,26 @@ window.CANDIDATES = [];
       ? `<span class="risk-badge hold-badge" title="已持仓">$</span>`
       : (/^R[1-5]$/.test(r.risk || "") ? `<span class="risk-badge ${r.risk.toLowerCase()}">${r.risk}</span>` : "");
     const bankLabel = state.bank === "all" ? `<span class="name-bank">${escapeHtml(bankName(r.bank))}</span>` : "";
-    return `<tr data-code="${r.code}">
-      <td class="col-check"><input type="checkbox" class="mg-check" value="${r.code}"></td>
-      <td class="cell-name"><span class="name-wrap"><a class="name-link" href="javascript:void(0)">${r.name}</a>${riskTag}${bankLabel}</span>${star}${demoTag}</td>
-      <td><span class="nav-date">${fmt.date(r.navDate)}</span>${badge}</td>
-      <td>${fmt.wan(r.dailyWan)}</td>
-      <td>${fmt.pct(r.y7)}</td>
-      <td>${fmt.pct(r.y14)}</td>
-      <td>${fmt.pct(r.y1m)}</td>
-      <td>${fmt.pct(r.y3m)}</td>
-      <td>${fmt.pct(r.since)}</td>
-      <td class="col-quota">${quotaCellHtml(r)}</td>
-      <td class="col-heldann"${r.heldAnn ? ` title="份额加权整体持仓年化｜总收益 ${r.heldAnn.totalRetPct}%｜加权持有 ${r.heldAnn.avgDays} 天｜起点 ${r.heldAnn.startDate}"` : ""}>${r.heldAnn ? fmt.pct(r.heldAnn.ann) : '<span class="val-zero">--</span>'}</td>
-      <td>${r.zeroDays30}/${r.negDays30}</td>
-    </tr>`;
+    const heldTip = r.heldAnn ? ` title="份额加权整体持仓年化｜总收益 ${r.heldAnn.totalRetPct}%｜加权持有 ${r.heldAnn.avgDays} 天｜起点 ${r.heldAnn.startDate}"` : "";
+    const metric = (label, html, attrs) => `<div${attrs || ""}><b>${html}</b><i>${label}</i></div>`;
+    return `<article class="pcard" data-code="${r.code}">
+      <div class="pcard-top">
+        <label class="mg-pick"><input type="checkbox" class="mg-check" value="${r.code}"><span class="sr">选择</span></label>
+        <button type="button" class="pcard-name name-link">${escapeHtml(r.name)}${star}${bankLabel}</button>
+        <div class="pcard-side">${quotaCellHtml(r)}<span class="pcard-date">${fmt.date(r.navDate)}${badge}</span></div>
+      </div>
+      <div class="pcard-tags">${riskTag}${demoTag}</div>
+      <div class="pcard-metrics">
+        ${metric("万收", fmt.wan(r.dailyWan))}
+        ${metric("7日", fmt.pct(r.y7))}
+        ${metric("1月", fmt.pct(r.y1m))}
+        ${metric("3月", fmt.pct(r.y3m))}
+        ${metric("成立", fmt.pct(r.since))}
+        ${metric("持有", r.heldAnn ? fmt.pct(r.heldAnn.ann) : '<span class="val-zero">--</span>', heldTip)}
+        ${metric("14日", fmt.pct(r.y14))}
+        ${metric("月0/-", `${r.zeroDays30}/${r.negDays30}`)}
+      </div>
+    </article>`;
   }
 
   function mgSortRows(rows) {
@@ -4251,6 +4294,7 @@ window.CANDIDATES = [];
     const bar = $("#mgToolbar");
     bar.innerHTML = `
       <span class="mg-acts">
+        <button class="btn-mini" data-mgact="all" title="全选当前列表">全选</button>
         <button class="btn-mini" id="btnExport" title="导出备份">导出</button>
         <button class="btn-mini" id="btnImport" title="导入备份">导入</button>
         <button class="btn-mini primary" id="btnAddProduct">＋添加</button>
@@ -4300,15 +4344,12 @@ window.CANDIDATES = [];
   }
 
   function markMgSorted() {
-    $$("#mgTable thead th").forEach(th => {
-      th.classList.toggle("sorted", th.dataset.mgkey === state.mgSort);
-      th.querySelectorAll(".arr").forEach(a => a.remove());
-      if (th.dataset.mgkey) {
-        const arr = document.createElement("span");
-        arr.className = "arr";
-        arr.textContent = th.dataset.mgkey === state.mgSort ? (state.mgOrder === "asc" ? "↑" : "↓") : "";
-        th.appendChild(arr);
-      }
+    const arrow = state.mgOrder === "asc" ? " ↑" : " ↓";
+    $$("#mgSortBar .sort-chip").forEach(btn => {
+      const on = btn.dataset.mgkey === state.mgSort;
+      btn.classList.toggle("on", on);
+      if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+      btn.textContent = btn.dataset.label + (on ? arrow : "");
     });
   }
 
@@ -6078,7 +6119,8 @@ window.CANDIDATES = [];
     renderTable();
   });
 
-  $$(".ptable thead th[data-key]").forEach(th => th.addEventListener("click", () => {
+  $$("#sortBar .sort-chip").forEach(th => { th.dataset.label = th.textContent; });
+  $$("#sortBar .sort-chip").forEach(th => th.addEventListener("click", () => {
     const key = th.dataset.key;
     if (state.sort === key) { state.order = state.order === "desc" ? "asc" : "desc"; }
     else { state.sort = key; state.order = key === "name" ? "asc" : "desc"; }
@@ -6089,10 +6131,10 @@ window.CANDIDATES = [];
     markSortedHeader(); renderTable();
   }));
 
-  $("#tbody").addEventListener("click", e => {
-    // 点击「产品名称」打开产品详情抽屉；其他单元格不触发
-    const tr = e.target.closest("tr[data-code]");
-    if (tr && e.target.closest(".name-link")) openDrawer(tr.dataset.code);
+  $("#plist").addEventListener("click", e => {
+    // 点产品名打开详情；点数字区域不跳转，避免滑动时误触
+    const card = e.target.closest(".pcard[data-code]");
+    if (card && e.target.closest(".pcard-name")) openDrawer(card.dataset.code);
   });
 
   $("#btnHold").addEventListener("click", () => {
@@ -6167,7 +6209,7 @@ window.CANDIDATES = [];
   $("#btnToggleTime").addEventListener("click", function () {
     state.showTime = !state.showTime;
     this.classList.toggle("active", state.showTime);
-    const pt = document.querySelector("#tableWrap .ptable") || document.querySelector(".ptable");
+    const pt = document.getElementById("plist");
     if (pt) pt.classList.toggle("show-time", state.showTime);
     try { localStorage.setItem("observer_show_time", state.showTime ? "1" : "0"); } catch (e) {}
   });
@@ -6487,11 +6529,11 @@ window.CANDIDATES = [];
       return;
     }
     // 点击产品名进入编辑（修改产品信息）；不在目录中的产品编辑保存后会转为自定义产品入库
-    const tr = e.target.closest("tr[data-code]");
+    const tr = e.target.closest(".pcard[data-code]");
     if (tr && e.target.closest(".name-link")) openEdit(tr.dataset.code);
   });
 
-  $$("#mgTable thead th[data-mgkey]").forEach(th =>
+  $$("#mgSortBar .sort-chip").forEach(th =>
     th.addEventListener("click", () => mgSetSort(th.dataset.mgkey)));
 
   $("#mgToolbar").addEventListener("click", e => {
@@ -6507,7 +6549,8 @@ window.CANDIDATES = [];
     else if (act === "del") mgBulkDelete();
   });
 
-  $("#mgCheckAll").addEventListener("change", e => mgBulkSelectAll(e.target.checked));
+  const mgAll = $("#mgCheckAll");
+  if (mgAll) mgAll.addEventListener("change", e => mgBulkSelectAll(e.target.checked));
 
   $("#mgList").addEventListener("change", e => {
     if (e.target.classList.contains("mg-check")) syncMgCheckAll();
@@ -6694,7 +6737,7 @@ window.CANDIDATES = [];
     bindNotice();
     // 「时间」按钮状态恢复：持久化为开 → 表格加 show-time、按钮置 active
     if (state.showTime) {
-      const pt = document.querySelector("#tableWrap .ptable") || document.querySelector(".ptable");
+      const pt = document.getElementById("plist");
       if (pt) pt.classList.add("show-time");
       const bt = $("#btnToggleTime");
       if (bt) bt.classList.add("active");
@@ -6740,7 +6783,7 @@ window.CANDIDATES = [];
       if (VIEW === "manage") { window.openManage(); return; }
       if (VIEW === "add") { Promise.resolve(window.openManage()).then(function () { window.openEdit(null); }); return; }
       if (VIEW === "detail") {
-        var rows = document.querySelectorAll("#tbody tr[data-code]");
+        var rows = document.querySelectorAll("#plist .pcard[data-code]");
         if (!rows.length) return;
         var pick = null;
         for (var i = 0; i < rows.length; i++) {
