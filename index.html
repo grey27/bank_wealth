@@ -719,9 +719,11 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
     background: #efeef8; box-shadow: 0 -1px 0 #e4e1f2;
   }
   .foot .foot-btns {
-    position: static; transform: none; flex-wrap: wrap; gap: 8px;
-    max-width: 100%;
+    position: static; transform: none; flex-wrap: nowrap; gap: 8px;
+    max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
   }
+  .foot .foot-btns::-webkit-scrollbar { display: none; }
   .foot .foot-btns button { min-height: 36px; padding: 6px 12px; }
   /* 底栏已改成纵向排列，flex-basis 会变成高度，不能再给状态文字留 140px */
   #footMsg { flex: none; text-align: center; line-height: 1.4; }
@@ -983,7 +985,6 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
         </select>
       </label>
       <button class="filter-btn" id="btnSearch" type="button">搜索</button>
-      <button class="filter-btn" id="btnRefresh" type="button">刷新全部</button>
       <button class="filter-btn" id="btnManage" type="button">管理</button>
     </div>
     <div class="search-row hidden" id="searchRow">
@@ -999,7 +1000,7 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
   </div>
 </div>
 
-<footer class="foot" id="footTip"><span class="foot-btns"><button id="btnRefreshNav" type="button" title="重新抓取当前银行产品的净值（工行同时刷新剩余额度；不抓产品信息）">刷净值</button><button id="btnRefreshQuota" type="button" title="只重新抓取当前银行产品的剩余可购额度（不动净值、不动产品信息）">刷额度</button><button id="btnRefreshInfo" type="button" title="只重新抓取当前银行产品的静态信息（最短持有/风险/成立日期/登记编码）">刷信息</button><button id="btnToggleTime" type="button" title="展开 / 收起每张卡片上的登记编码、持有期、基准、抓取时间和时间分解">明细</button></span><span id="footMsg">数据加载中…</span></footer>
+<footer class="foot" id="footTip"><span class="foot-btns"><button id="btnRefresh" type="button" title="刷新所有银行的全部产品净值，最近 3 小时更新过的跳过">刷新全部</button><button id="btnRefreshNav" type="button" title="重新抓取当前银行产品的净值（工行同时刷新剩余额度；不抓产品信息）">刷净值</button><button id="btnRefreshQuota" type="button" title="只重新抓取当前银行产品的剩余可购额度（不动净值、不动产品信息）">刷额度</button><button id="btnRefreshInfo" type="button" title="只重新抓取当前银行产品的静态信息（最短持有/风险/成立日期/登记编码）">刷信息</button><button id="btnToggleTime" type="button" title="展开 / 收起每张卡片上的登记编码、持有期、基准、抓取时间和时间分解">明细</button></span><span id="footMsg">数据加载中…</span></footer>
 
 <main class="table-wrap" id="tableWrap">
   <div class="plist" id="plist"></div>
