@@ -86,11 +86,22 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
   padding: 10px 10px 8px; box-shadow: var(--card-shadow);
   border: 1px solid var(--line);
 }
-.panel-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
-.quota-filter { display: inline-flex; align-items: center; gap: 6px; color: #555; font-size: calc(13px * var(--fs)); }
+.panel-head { display: none; }
+/* 筛选条：文字按钮，统一 36px 高，手指点得着 */
+.filterbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.filter-btn {
+  min-height: 36px; padding: 6px 14px; border-radius: 999px;
+  background: #f3f6fa; color: var(--ink); border: 1px solid transparent;
+  font-size: calc(13.5px * var(--fs)); font-weight: 600;
+}
+.filter-btn:active { background: #e7eef8; }
+.filter-btn.on { background: #e7f0ff; color: var(--blue); border-color: #c9ddff; }
+.filter-btn.spin svg { animation: spin 1s linear infinite; transform-origin: center; }
+.filter-btn svg { width: 15px; height: 15px; vertical-align: -2px; margin-right: 3px; }
+.quota-filter { display: inline-flex; align-items: center; }
 .quota-filter select {
-  border: 1px solid #e0e2ee; border-radius: 10px; padding: 6px 8px; background: #f8f9fd;
-  font-size: inherit; color: #333;
+  min-height: 36px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px;
+  background: #f3f6fa; font-size: calc(13.5px * var(--fs)); font-weight: 600; color: var(--ink);
 }
 .big-tabs { display: flex; background: #eef0f6; border-radius: 12px; padding: 3px; }
 .big-tab {
@@ -118,10 +129,10 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .pass-wrap { margin-left: 6px; display: inline-block; }
 .real-badge { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 8px; background: #e8f7ee; color: #0a9c46; font-size: calc(11px * var(--fs)); }
 @keyframes spin { to { transform: rotate(360deg); } }
-.search-row { margin-top: 10px; }
+.search-row { margin-top: 8px; }
 .search-row input {
-  width: 100%; padding: 9px 12px; border: 1px solid #e0e2ee; border-radius: 10px;
-  font-size: calc(14px * var(--fs)); outline: none; background: #f8f9fd;
+  width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px;
+  font-size: 16px; outline: none; background: #f8f9fd;
 }
 .search-row input:focus { border-color: var(--blue); }
 
@@ -898,11 +909,10 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
    全局纵向滚动杆由上方 ≥760px 块里的 html { overflow-y: scroll } 提供。
    手机 / 平板（窄屏或触屏）行为完全不变。 */
 
-/* 手机：产品标签与图标栏收紧间距，但触口保持 ≥36px，避免被旧规则压回 28px */
+/* 手机：筛选按钮保持 ≥36px，不随窄屏缩小 */
 @media (max-width: 520px) {
   .big-tab { padding: 8px 10px; min-height: 40px; }
-  .head-icons { gap: 4px; }
-  .head-icons .icon-btn { min-width: 36px; height: 36px; }
+  .filter-btn { min-height: 36px; }
 }
 
 /* 360px：只减间距和字号，不把按钮缩到不可点 */
@@ -952,59 +962,27 @@ td.cell-name { box-shadow: 6px 0 8px -6px rgba(90, 80, 180, .18); }
 <body>
 
 <header class="topbar">
-  <button class="icon-btn burger" id="btnMenu" aria-label="菜单">☰</button>
   <div class="topbar-title"><svg viewBox="0 0 100 100" style="width:.85em;height:.85em;vertical-align:-8%;margin-right:3px" aria-hidden="true"><path d="M50 2 Q62 38 98 50 Q62 62 50 98 Q38 62 2 50 Q38 38 50 2 Z" fill="#e23b3b"/></svg> 理财产品排行榜</div>
-  <div class="avatar avatar-user" id="btnSettings" title="数据源状态"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 19.4c1-3.4 3.4-5.2 6.2-5.2s5.2 1.8 6.2 5.2"/></svg></div>
+  <button class="icon-btn" id="btnSettings" title="数据源状态" aria-label="数据源状态"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 19.4c1-3.4 3.4-5.2 6.2-5.2s5.2 1.8 6.2 5.2"/></svg></button>
 </header>
-
-<!-- ================= 左侧菜单抽屉 ================= -->
-<div class="menu-mask hidden" id="menuMask">
-  <nav class="menu-panel">
-    <header class="menu-head">
-      <h3>菜单</h3>
-      <button class="icon-btn" id="btnCloseMenu">✕</button>
-    </header>
-    <div class="menu-list">
-      <button class="menu-item" id="menuLedger">
-        <span class="menu-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg></span>
-        <span>个人台账</span>
-      </button>
-      <button class="menu-item" id="menuHold">
-        <span class="menu-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M16 15h2"/></svg></span>
-        <span>持仓</span>
-      </button>
-      <button class="menu-item" id="menuManage">
-        <span class="menu-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
-        <span>产品管理</span>
-      </button>
-      <button class="menu-item" id="menuRefresh">
-        <span class="menu-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span>
-        <span>刷新数据</span>
-      </button>
-    </div>
-    <p class="menu-note">数据仅供参考，投资有风险。</p>
-  </nav>
-</div>
 
 <div class="hero">
   <div class="panel">
-    <div class="panel-head">
-      <label class="quota-filter" title="按额度列筛选，全表生效">额度
-        <select id="quotaFilter">
-          <option value="">全部</option>
+    <div class="filterbar">
+      <button class="filter-btn" id="btnHeld" type="button" aria-pressed="false">持有</button>
+      <button class="filter-btn" id="btnStar" type="button" aria-pressed="false">收藏</button>
+      <label class="quota-filter">
+        <select id="quotaFilter" aria-label="按额度筛选">
+          <option value="">额度不限</option>
           <option value="ok">有额度</option>
-          <option value="none">没有</option>
+          <option value="none">没有额度</option>
           <option value="out">已售罄</option>
-          <option value="unknown">未知</option>
+          <option value="unknown">额度未知</option>
         </select>
       </label>
-      <div class="head-icons">
-        <button class="icon-btn" id="btnRefresh" title="所有产品刷新"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
-        <button class="icon-btn" id="btnHeld" title="只看持有"><span aria-hidden="true">$</span></button>
-        <button class="icon-btn" id="btnStar" title="只看收藏"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" stroke="none" aria-hidden="true"><path d="M12 2.8l2.85 5.78 6.38.93-4.62 4.5 1.09 6.36L12 17.4l-5.7 3 1.09-6.37-4.62-4.5 6.38-.92z"/></svg></button>
-        <button class="icon-btn" id="btnSearch" title="搜索"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.8" y1="16.8" x2="21" y2="21"/></svg></button>
-        <button class="icon-btn" id="btnManage" title="产品管理（添加 / 修改 / 删除）"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
-      </div>
+      <button class="filter-btn" id="btnSearch" type="button">搜索</button>
+      <button class="filter-btn" id="btnRefresh" type="button">刷新全部</button>
+      <button class="filter-btn" id="btnManage" type="button">管理</button>
     </div>
     <div class="search-row hidden" id="searchRow">
       <input id="searchInput" type="search" placeholder="搜索产品名称 / 代码 / 管理人…">
@@ -6203,9 +6181,12 @@ window.CANDIDATES = [];
 
   $("#btnRefresh").addEventListener("click", function () {
     const el = this;
-    el.classList.add("spin");
-    // 主页右上刷新图标：只刷新所有产品的净值，不刷新产品信息
-    refreshRealData({ mode: "nav" }).then(() => el.classList.remove("spin"), () => el.classList.remove("spin"));
+    const old = el.textContent;
+    el.disabled = true; el.textContent = "刷新中…";
+    // 只刷新所有产品的净值，不刷新产品信息
+    refreshRealData({ mode: "nav" }).then(
+      () => { el.disabled = false; el.textContent = old; },
+      () => { el.disabled = false; el.textContent = old; });
   });
 
   // 「时间」按钮：显隐「抓取时间 / 时间分解 / 业绩比较基准 / 登记编码 / 持有期 / 风险 / 成立日期」七列
@@ -6301,10 +6282,11 @@ window.CANDIDATES = [];
 
   $("#btnStar").addEventListener("click", function () {
     // 与「持有」按钮互斥：开启收藏时关闭持仓，反之亦然
-    if (state.heldOnly) { state.heldOnly = false; const hb = $("#btnHeld"); if (hb) hb.classList.remove("active"); }
+    if (state.heldOnly) { state.heldOnly = false; const hb = $("#btnHeld"); if (hb) { hb.classList.remove("on"); hb.setAttribute("aria-pressed", "false"); } }
     state.starOnly = !state.starOnly;
     state.page = 1;
-    this.classList.toggle("active", state.starOnly);
+    this.classList.toggle("on", state.starOnly);
+    this.setAttribute("aria-pressed", state.starOnly ? "true" : "false");
     renderTable();
   });
   $("#btnHeld").addEventListener("click", async function () {
@@ -6315,16 +6297,19 @@ window.CANDIDATES = [];
     if (HELD_FAILED || !HELD_CODES) { toast("持仓数据仅在本地服务（serve.mjs）可用"); return; }
     if (HELD_CODES.size === 0) { toast("你还没有持有任何产品"); return; }
     // 与「收藏」按钮互斥：开启持仓时关闭收藏，反之亦然
-    if (state.starOnly) { state.starOnly = false; const sb = $("#btnStar"); if (sb) sb.classList.remove("active"); }
+    if (state.starOnly) { state.starOnly = false; const sb = $("#btnStar"); if (sb) { sb.classList.remove("on"); sb.setAttribute("aria-pressed", "false"); } }
     state.heldOnly = !state.heldOnly;
     state.page = 1;
-    this.classList.toggle("active", state.heldOnly);
+    this.classList.toggle("on", state.heldOnly);
+    this.setAttribute("aria-pressed", state.heldOnly ? "true" : "false");
     renderTable();
   });
 
   $("#btnSearch").addEventListener("click", () => {
-    $("#searchRow").classList.toggle("hidden");
-    if (!$("#searchRow").classList.contains("hidden")) $("#searchInput").focus();
+    const row = $("#searchRow");
+    row.classList.toggle("hidden");
+    this.classList.toggle("on", !row.classList.contains("hidden"));
+    if (!row.classList.contains("hidden")) $("#searchInput").focus();
   });
   $("#searchInput").addEventListener("input", function () {
     state.q = this.value.trim();
@@ -6608,8 +6593,8 @@ window.CANDIDATES = [];
   });
 
   /* --- 设置弹层事件 --- */
-  [$("#btnSettings")].forEach(b =>
-    b.addEventListener("click", openSettings));
+  const settingsBtn = $("#btnSettings");
+  if (settingsBtn) settingsBtn.addEventListener("click", openSettings);
   $("#btnCloseSettings").addEventListener("click", () => $("#settingsMask").classList.add("hidden"));
   $("#settingsMask").addEventListener("click", e => {
     if (e.target === $("#settingsMask")) $("#settingsMask").classList.add("hidden");
@@ -6852,25 +6837,5 @@ window.CANDIDATES = [];
 
 <!-- 面板横向滚动杆 #mgHDock 的逻辑已抽到 panel.js（setupMgHDock，延迟到 DOMContentLoaded 挂接） -->
 
-<script>
-/* 菜单：左上角图标 → 抽屉；个人台账 → 跳转参谋长版 React 台账（_ledger_app，/assets-center） */
-(function () {
-  var mask = document.getElementById("menuMask");
-  var btn = document.getElementById("btnMenu");
-  var closeBtn = document.getElementById("btnCloseMenu");
-  var ledgerBtn = document.getElementById("menuLedger");
-  function open() { if (mask) mask.classList.remove("hidden"); }
-  function close() { if (mask) mask.classList.add("hidden"); }
-  if (btn) btn.addEventListener("click", open);
-  if (closeBtn) closeBtn.addEventListener("click", close);
-  if (mask) mask.addEventListener("click", function (e) { if (e.target === mask) close(); });
-  if (ledgerBtn) ledgerBtn.addEventListener("click", function () { close(); window.location.href = "/assets-center"; });
-  var holdBtn = document.getElementById("menuHold");
-  if (holdBtn) holdBtn.addEventListener("click", function () {
-    close();
-    if (window.openHoldings) window.openHoldings();
-  });
-})();
-</script>
 </body>
 </html>
